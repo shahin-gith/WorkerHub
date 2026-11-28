@@ -5,7 +5,6 @@ import {
   ManualWorkSummary,
   CompanyHistoryItem,
   SingaporeCV,
-  CompanyReview,
   DashboardCardConfig,
   HelpArticle,
   Language,
@@ -14,9 +13,10 @@ import { TopBar } from './components/Navigation/TopBar';
 import { BottomNav, ActiveTab } from './components/Navigation/BottomNav';
 import { DashboardView } from './components/Dashboard/DashboardView';
 import { SalaryCalculatorView } from './components/SalaryCalculator/SalaryCalculatorView';
+import { ExploreSGView } from './components/ExploreSG/ExploreSGView';
+import { TrainingView } from './components/Training/TrainingView';
 import { CVBuilderView } from './components/CVBuilder/CVBuilderView';
 import { CompanyHistoryView } from './components/CompanyHistory/CompanyHistoryView';
-import { CompanyReviewsView } from './components/CompanyReviews/CompanyReviewsView';
 import { WorkerHelpView } from './components/WorkerHelp/WorkerHelpView';
 import { TranslatorView } from './components/Translator/TranslatorView';
 
@@ -39,7 +39,6 @@ export default function App() {
   const [dashboardConfig, setDashboardConfig] = useState<DashboardCardConfig>(() =>
     storageService.getDashboardConfig()
   );
-  const [reviews, setReviews] = useState<CompanyReview[]>(() => storageService.getReviews());
   const [helpArticles, setHelpArticles] = useState<HelpArticle[]>(() =>
     storageService.getHelpArticles()
   );
@@ -83,43 +82,6 @@ export default function App() {
   const handleUpdateCV = (updatedCv: SingaporeCV) => {
     setCv(updatedCv);
     storageService.saveCV(updatedCv);
-  };
-
-  const handleSubmitReview = (
-    review: Omit<CompanyReview, 'id' | 'status' | 'createdAt' | 'likesCount' | 'likedByMe' | 'userId' | 'isOwn'>
-  ) => {
-    const entry: CompanyReview = {
-      ...review,
-      id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      status: 'approved',
-      likesCount: 0,
-      likedByMe: false,
-      isOwn: true,
-      createdAt: Date.now(),
-    };
-    const next = [entry, ...reviews];
-    setReviews(next);
-    storageService.saveReviews(next);
-  };
-
-  const handleLikeReview = (id: string) => {
-    const next = reviews.map((r) => {
-      if (r.id !== id) return r;
-      const liked = !r.likedByMe;
-      return {
-        ...r,
-        likedByMe: liked,
-        likesCount: Math.max(0, (r.likesCount || 0) + (liked ? 1 : -1)),
-      };
-    });
-    setReviews(next);
-    storageService.saveReviews(next);
-  };
-
-  const handleDeleteReview = (id: string) => {
-    const next = reviews.filter((r) => r.id !== id);
-    setReviews(next);
-    storageService.saveReviews(next);
   };
 
   const handlePostHelpArticle = (article: {
@@ -177,10 +139,20 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors overflow-x-hidden">
       <TopBar
+        activeTab={activeTab}
+        onTabChange={(tab) => setActiveTab(tab)}
         language={language}
         onLanguageChange={handleLanguageChange}
         theme={theme}
         onThemeToggle={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      />
+
+      <BottomNav
+        activeTab={activeTab}
+        onTabChange={(tab) => setActiveTab(tab)}
+        language={language}
+        showMoreDrawer={showMoreDrawer}
+        setShowMoreDrawer={setShowMoreDrawer}
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto">
@@ -205,6 +177,10 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'explore' && <ExploreSGView language={language} />}
+
+        {activeTab === 'training' && <TrainingView language={language} />}
+
         {activeTab === 'cv' && (
           <CVBuilderView
             language={language}
@@ -224,16 +200,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'reviews' && (
-          <CompanyReviewsView
-            language={language}
-            reviews={reviews}
-            onSubmitReview={handleSubmitReview}
-            onLikeReview={handleLikeReview}
-            onDeleteReview={handleDeleteReview}
-          />
-        )}
-
         {activeTab === 'help' && (
           <WorkerHelpView
             language={language}
@@ -246,14 +212,6 @@ export default function App() {
 
         {activeTab === 'translator' && <TranslatorView language={language} />}
       </main>
-
-      <BottomNav
-        activeTab={activeTab}
-        onTabChange={(tab) => setActiveTab(tab)}
-        language={language}
-        showMoreDrawer={showMoreDrawer}
-        setShowMoreDrawer={setShowMoreDrawer}
-      />
     </div>
   );
 }

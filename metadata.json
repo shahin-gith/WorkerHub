@@ -1,6 +1,6 @@
 {
   "name": "WorkerHub Singapore",
-  "description": "Offline Android companion app for migrant workers in Singapore with Salary & OT Calculator, Singapore CV Builder, Work History, Company Directory & Reviews, Worker Help, and Bengali Translator.",
+  "description": "Singapore migrant worker web app with MOM-compliant Salary & OT Calculator (Construction & Marine sectors), Explore Singapore Guide, Training & Courses, Worker Facilities, Singapore CV Builder, and Bengali Translator.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

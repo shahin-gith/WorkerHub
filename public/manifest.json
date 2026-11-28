@@ -2,7 +2,7 @@
   "id": "/",
   "name": "WorkerHub Singapore",
   "short_name": "WorkerHub",
-  "description": "Offline companion app for migrant workers in Singapore with Salary & OT Calculator, CV Builder, Company Reviews, and Worker Help.",
+  "description": "Singapore migrant worker web app with MOM Salary & OT Calculator, Explore SG, Training & Courses, Facilities & Help, and CV Builder.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

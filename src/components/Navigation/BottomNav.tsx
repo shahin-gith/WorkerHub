@@ -2,10 +2,11 @@ import React from 'react';
 import {
   LayoutDashboard,
   Calculator,
+  Compass,
+  GraduationCap,
   MoreHorizontal,
   FileCheck,
   History,
-  Star,
   LifeBuoy,
   Languages,
   Sparkles,
@@ -16,10 +17,11 @@ import { getTranslation } from '../../services/i18n';
 export type ActiveTab =
   | 'dashboard'
   | 'salary'
+  | 'explore'
+  | 'training'
+  | 'help'
   | 'cv'
   | 'history'
-  | 'reviews'
-  | 'help'
   | 'translator';
 
 interface BottomNavProps {
@@ -42,16 +44,50 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const mainTabs = [
     { id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard },
     { id: 'salary', label: t.navSalary, icon: Calculator },
-    { id: 'cv', label: t.navCV, icon: FileCheck },
-    { id: 'help', label: t.navHelp, icon: LifeBuoy },
+    { id: 'explore', label: t.navExplore, icon: Compass },
+    { id: 'training', label: t.navTraining, icon: GraduationCap },
   ] as const;
 
   const moreItems = [
-    { id: 'history', label: t.navHistory, icon: History, desc: 'Track past Singapore employers' },
-    { id: 'reviews', label: t.navReviews, icon: Star, desc: 'Singapore company directory & worker reviews' },
-    { id: 'translator', label: t.navTranslator, icon: Languages, desc: 'Worksite phrases & pronunciation' },
+    {
+      id: 'help',
+      label: t.navHelp,
+      icon: LifeBuoy,
+      desc:
+        language === 'bn'
+          ? 'রিক্রিয়েশন সেন্টার, ক্লিনিক, অধিকার ও হেল্পলাইন'
+          : 'Recreation centres, clinics, worker rights & helplines',
+    },
+    {
+      id: 'cv',
+      label: t.navCV,
+      icon: FileCheck,
+      desc:
+        language === 'bn'
+          ? 'সিঙ্গাপুরের কোম্পানির জন্য প্রফেশনাল সিভি তৈরি'
+          : 'Build a clean CV for Singapore employers',
+    },
+    {
+      id: 'history',
+      label: t.navHistory,
+      icon: History,
+      desc:
+        language === 'bn'
+          ? 'পূর্ববর্তী কোম্পানি ও কাজের অভিজ্ঞতার তালিকা'
+          : 'Record past Singapore companies & projects',
+    },
+    {
+      id: 'translator',
+      label: t.navTranslator,
+      icon: Languages,
+      desc:
+        language === 'bn'
+          ? 'কাজের সাইট ও দৈনন্দিন দরকারি অনুবাদ'
+          : 'Worksite phrases & Bengali-English translator',
+    },
   ] as const;
 
+  const desktopUtilityItems = moreItems.filter((item) => item.id !== 'help');
   const isMoreActive = moreItems.some((item) => item.id === activeTab);
 
   return (
@@ -109,7 +145,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     </div>
                     <div>
                       <div className="text-sm font-semibold">{item.label}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{item.desc}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {item.desc}
+                      </div>
                     </div>
                   </button>
                 );
@@ -139,14 +177,18 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               >
                 <div
                   className={`p-1 rounded-md transition-colors ${
-                    active ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400'
+                    active
+                      ? 'text-amber-600 dark:text-amber-400 font-bold'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
                 </div>
                 <span
-                  className={`text-[10px] tracking-tight mt-0.5 truncate max-w-[64px] ${
-                    active ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-500 dark:text-slate-400'
+                  className={`text-[10px] tracking-tight mt-0.5 truncate max-w-[68px] ${
+                    active
+                      ? 'font-bold text-slate-900 dark:text-white'
+                      : 'font-medium text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {tab.label}
@@ -170,7 +212,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             </div>
             <span
               className={`text-[10px] tracking-tight mt-0.5 truncate max-w-[64px] ${
-                isMoreActive ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-500 dark:text-slate-400'
+                isMoreActive
+                  ? 'font-bold text-slate-900 dark:text-white'
+                  : 'font-medium text-slate-500 dark:text-slate-400'
               }`}
             >
               {t.navMore}
@@ -179,48 +223,37 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         </div>
       </nav>
 
-      {/* Desktop Top Sub-Nav Ribbon */}
-      <div className="no-print hidden md:block bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 flex items-center gap-1 overflow-x-auto py-2">
-          {mainTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => onTabChange(tab.id)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
-
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
-
-          {moreItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => onTabChange(item.id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {item.label}
-              </button>
-            );
-          })}
+      {/* Desktop Secondary Tools Strip (Primary links live in TopBar) */}
+      <div className="no-print hidden md:block bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-6xl mx-auto px-4 flex items-center justify-between py-1.5">
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-2">
+              {language === 'bn' ? 'দরকারি টুলস' : 'Worker Tools'}
+            </span>
+            {desktopUtilityItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => onTabChange(item.id)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/70'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            {language === 'bn'
+              ? 'সিঙ্গাপুর প্রবাসী শ্রমিকদের জন্য ফ্রি ওয়েব গাইড'
+              : 'MOM Rules · Free SG Guide · Works as Web App'}
+          </span>
         </div>
       </div>
     </>

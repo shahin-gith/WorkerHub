@@ -1,31 +1,9 @@
 export type Language = 'en' | 'bn';
 
-export type WorkStatus =
-  | 'normal'
-  | 'rest_day'
-  | 'public_holiday'
-  | 'medical_leave'
-  | 'paid_leave'
-  | 'unpaid_leave';
-
-export interface WorkShift {
-  id: string;
-  date: string; // YYYY-MM-DD
-  companyName: string;
-  worksiteName: string;
-  startTime: string; // HH:mm
-  endTime: string; // HH:mm
-  breakDurationMinutes: number;
-  normalHours: number;
-  otHours: number;
-  totalWorkingHours: number;
-  workStatus: WorkStatus;
-  dailyNotes?: string;
-  createdAt: number;
-  updatedAt: number;
-}
-
 export type SalaryCalculationBasis = 'monthly' | 'daily' | 'hourly';
+export type SectorPreset = 'construction' | 'marine' | 'general';
+export type HourlyRateMode = 'mom_statutory' | 'custom_hourly';
+export type RestDayWorkRule = 'employer_full' | 'employer_half' | 'worker_request';
 
 export interface AllowanceDeductionItem {
   id: string;
@@ -34,22 +12,18 @@ export interface AllowanceDeductionItem {
 }
 
 export interface SalarySettings {
+  sector: SectorPreset;
   calculationBasis: SalaryCalculationBasis;
   basicSalary: number;
-  hourlyRateMode?: 'fixed';
-  customHourlyBasicRate?: number; // defaults to 2.50 across all 3 sections
+  hourlyRateMode: HourlyRateMode;
+  customHourlyBasicRate: number; // Existing custom rate default $2.50 / hr
   workingDaysPerWeek: number;
   normalHoursPerDay: number;
-  otMultiplierNormal: number;
-  otMultiplierSundayRest: number;
-  otMultiplierPublicHoliday: number;
+  otMultiplierNormal: number; // MOM minimum 1.5x
+  restDayWorkRule: RestDayWorkRule;
+  otMultiplierPublicHoliday: number; // MOM: +1 extra day basic pay
   allowancesList: AllowanceDeductionItem[];
   deductionsList: AllowanceDeductionItem[];
-  defaultCompany: string;
-  defaultWorksite: string;
-  defaultStartTime: string;
-  defaultEndTime: string;
-  defaultBreakMinutes: number;
 }
 
 export interface ManualWorkSummary {
@@ -64,17 +38,14 @@ export interface ManualWorkSummary {
 export interface MonthlySummary {
   year: number;
   month: number;
-  totalShiftsCount: number;
   workingDaysCount: number;
   restDaysWorkedCount: number;
   publicHolidaysWorkedCount: number;
-  mcDaysCount: number;
   paidLeaveDaysCount: number;
   unpaidLeaveDaysCount: number;
   totalNormalHours: number;
   totalOtHours: number;
   totalWorkingHours: number;
-  shifts: WorkShift[];
 }
 
 export interface FormulaStep {
@@ -85,8 +56,15 @@ export interface FormulaStep {
 }
 
 export interface SalaryBreakdown {
+  sector: SectorPreset;
   calculationBasis: SalaryCalculationBasis;
+  hourlyRateMode: HourlyRateMode;
   basicSalary: number;
+  partIVSalaryCap: number;
+  cappedBasicForOt: number;
+  exceedsPartIVCap: boolean;
+  exceedsMom72HrLimit: boolean;
+  deductionsExceed50Pct: boolean;
   hourlyRate: number;
   hourlyRateFormula: string;
   dailyRate: number;
@@ -113,8 +91,8 @@ export interface CompanyHistoryItem {
   id: string;
   companyName: string;
   jobTitle: string;
-  startDate: string; // YYYY-MM
-  endDate?: string; // YYYY-MM or 'Present'
+  startDate: string;
+  endDate?: string;
   isCurrent: boolean;
   basicSalary?: number;
   worksite?: string;
@@ -165,28 +143,8 @@ export interface SingaporeCV {
   }>;
 }
 
-export interface CompanyReview {
-  id: string;
-  userId?: string;
-  companyName: string;
-  industry: 'Construction' | 'Marine Shipyard' | 'Manufacturing' | 'Process' | 'Services' | 'Other';
-  ratingWorkEnv: number;
-  ratingSalaryPayment: number;
-  ratingAccommodation: number;
-  ratingManagement: number;
-  title: string;
-  comment: string;
-  employmentStatus: 'Current Worker' | 'Former Worker';
-  status: 'approved' | 'pending' | 'flagged';
-  likesCount: number;
-  likedByMe?: boolean;
-  isOwn?: boolean;
-  createdAt: number;
-}
-
 export interface HelpArticle {
   id: string;
-  userId?: string;
   title: string;
   category: 'salary' | 'safety' | 'medical' | 'housing' | 'remittance' | 'general';
   summary: string;
@@ -198,6 +156,42 @@ export interface HelpArticle {
   likedByMe?: boolean;
   isOwner?: boolean;
   createdAt: number;
+}
+
+export interface ExplorePlace {
+  id: string;
+  name: string;
+  nameBn: string;
+  category: 'parks' | 'culture' | 'food_shopping' | 'libraries';
+  area: string;
+  nearestMrt: string;
+  cost: string;
+  bestTime: string;
+  highlights: string;
+  facilities: string;
+}
+
+export interface TrainingCourse {
+  id: string;
+  title: string;
+  sector: 'construction' | 'marine' | 'upgrading' | 'language_it';
+  provider: string;
+  validity: string;
+  feeOrAccess: string;
+  description: string;
+  benefits: string;
+  officialUrl: string;
+}
+
+export interface WorkerFacility {
+  id: string;
+  name: string;
+  category: 'recreation_centre' | 'sports_library' | 'clinic_welfare' | 'digital_remit';
+  region: string;
+  addressOrAccess: string;
+  amenities: string;
+  howToUse: string;
+  officialUrl?: string;
 }
 
 export interface DashboardCardConfig {

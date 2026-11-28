@@ -1,6 +1,5 @@
 import {
   CompanyHistoryItem,
-  CompanyReview,
   DashboardCardConfig,
   HelpArticle,
   Language,
@@ -9,16 +8,13 @@ import {
   SingaporeCV,
 } from '../types';
 import { DEFAULT_SALARY_SETTINGS } from './salaryEngine';
-import { STARTER_COMPANY_REVIEWS } from './offlineDirectoryData';
 
 const STORAGE_KEYS = {
-  SALARY_SETTINGS: 'workerhub_salary_settings_v1',
+  SALARY_SETTINGS: 'workerhub_salary_settings_v2',
   MANUAL_WORK_SUMMARY: 'workerhub_manual_work_v1',
   HISTORY: 'workerhub_history_v1',
   CV: 'workerhub_cv_v1',
-  REVIEWS: 'workerhub_reviews_v2',
   HELP_ARTICLES: 'workerhub_help_articles_v2',
-  HELP_LIKED_IDS: 'workerhub_help_liked_ids_v2',
   DASHBOARD_CONFIG: 'workerhub_dash_config_v2',
   LANGUAGE: 'workerhub_lang_v1',
   THEME: 'workerhub_theme_v1',
@@ -32,7 +28,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardCardConfig = {
 
 export const DEFAULT_MANUAL_WORK_SUMMARY: ManualWorkSummary = {
   workingDaysCount: 26,
-  totalNormalHours: 208,
+  totalNormalHours: 192,
   totalOtHours: 40,
   restDaysWorkedCount: 0,
   publicHolidaysWorkedCount: 0,
@@ -163,21 +159,6 @@ export const storageService = {
 
   saveCV(cv: SingaporeCV): void {
     safeSet(STORAGE_KEYS.CV, JSON.stringify(cv));
-  },
-
-  getReviews(): CompanyReview[] {
-    const raw = safeGet(STORAGE_KEYS.REVIEWS);
-    if (!raw) return [...STARTER_COMPANY_REVIEWS];
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [...STARTER_COMPANY_REVIEWS];
-    } catch {
-      return [...STARTER_COMPANY_REVIEWS];
-    }
-  },
-
-  saveReviews(reviews: CompanyReview[]): void {
-    safeSet(STORAGE_KEYS.REVIEWS, JSON.stringify(reviews));
   },
 
   getHelpArticles(): HelpArticle[] {

@@ -9,6 +9,7 @@ import {
   ChevronUp,
   FileText,
   Clock,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   SalarySettings,
@@ -16,6 +17,9 @@ import {
   MonthlySummary,
   Language,
   SalaryCalculationBasis,
+  SectorPreset,
+  HourlyRateMode,
+  RestDayWorkRule,
 } from '../../types';
 import { getTranslation } from '../../services/i18n';
 import { calculateMonthlySalary, STATUTORY_NOTICE } from '../../services/salaryEngine';
@@ -27,6 +31,12 @@ interface SalaryCalculatorViewProps {
   manualWorkSummary: ManualWorkSummary;
   onUpdateManualWorkSummary: (summary: ManualWorkSummary) => void;
 }
+
+const SECTOR_OPTIONS: Array<{ id: SectorPreset; label: string; capText: string }> = [
+  { id: 'construction', label: 'Construction Sector', capText: 'Workman · Part IV cap $4,500' },
+  { id: 'marine', label: 'Marine Shipyard Sector', capText: 'Workman · Part IV cap $4,500' },
+  { id: 'general', label: 'General / Non-Workman', capText: 'Non-workman · Part IV cap $2,600' },
+];
 
 export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
   language,
@@ -51,17 +61,14 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
     return {
       year: now.getFullYear(),
       month: now.getMonth() + 1,
-      totalShiftsCount: 0,
       workingDaysCount: manualWorkSummary.workingDaysCount,
       restDaysWorkedCount: manualWorkSummary.restDaysWorkedCount,
       publicHolidaysWorkedCount: manualWorkSummary.publicHolidaysWorkedCount,
-      mcDaysCount: 0,
       paidLeaveDaysCount: 0,
       unpaidLeaveDaysCount: manualWorkSummary.unpaidLeaveDaysCount,
       totalNormalHours: manualWorkSummary.totalNormalHours,
       totalOtHours: manualWorkSummary.totalOtHours,
       totalWorkingHours: manualWorkSummary.totalNormalHours + manualWorkSummary.totalOtHours,
-      shifts: [],
     };
   }, [manualWorkSummary]);
 
@@ -69,11 +76,24 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
     return calculateMonthlySalary(salarySettings, monthSummary);
   }, [salarySettings, monthSummary]);
 
-  const handleBasisChange = (basis: SalaryCalculationBasis) => {
+  const handleSectorChange = (sector: SectorPreset) => {
     onUpdateSalarySettings({
       ...salarySettings,
-      calculationBasis: basis,
-      hourlyRateMode: 'fixed',
+      sector,
+    });
+  };
+
+  const handleBasisChange = (calculationBasis: SalaryCalculationBasis) => {
+    onUpdateSalarySettings({
+      ...salarySettings,
+      calculationBasis,
+    });
+  };
+
+  const handleRateModeChange = (hourlyRateMode: HourlyRateMode) => {
+    onUpdateSalarySettings({
+      ...salarySettings,
+      hourlyRateMode,
       customHourlyBasicRate: salarySettings.customHourlyBasicRate ?? 2.5,
     });
   };
@@ -122,47 +142,60 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
     });
   };
 
-  const hourlyBasicRate = salarySettings.customHourlyBasicRate ?? 2.5;
+  const showCustomHourlyInput =
+    salarySettings.hourlyRateMode === 'custom_hourly' ||
+    salarySettings.calculationBasis === 'hourly';
 
   return (
-    <div className="space-y-4 pb-24 max-w-5xl mx-auto px-3 sm:px-4 pt-4">
+    <div className="space-y-5 pb-24 max-w-6xl mx-auto px-4 sm:px-6 pt-6">
       {/* Header */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Calculator className="w-6 h-6 text-amber-500 shrink-0" />
-          <span>{t.salaryTitle}</span>
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          {t.salarySubtitle}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <Calculator className="w-6 h-6 text-amber-500 shrink-0" />
+            <span>{t.salaryTitle}</span>
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            {t.salarySubtitle}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowFormulasModal(true)}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 self-start sm:self-auto"
+        >
+          <HelpCircle className="w-4 h-4 text-amber-500" />
+          <span>{t.stepByStepFormula}</span>
+        </button>
       </div>
 
-      {/* Prominent Statutory Disclaimer */}
-      <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5">
+      {/* MOM Part IV Guidance Notice */}
+      <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-3">
         <Info className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-        <div className="min-w-0">
-          <span className="font-semibold text-slate-800 dark:text-slate-200 block mb-0.5">
-            Singapore Ministry of Manpower (MOM) Guidance Notice:
+        <div className="leading-relaxed">
+          <span className="font-bold text-slate-900 dark:text-white block mb-0.5">
+            Singapore Ministry of Manpower (MOM) Rules
           </span>
           {STATUTORY_NOTICE}
         </div>
       </div>
 
-      {/* Direct Work Hours & Days Input Card (Standalone Offline) */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+      {/* Work Hours & Days Input */}
+      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-500" />
-            Work Hours & Days Input
+            <span>Work Hours & Days Worked</span>
           </h2>
-          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-            {manualWorkSummary.totalOtHours.toFixed(1)} OT hrs
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {manualWorkSummary.totalNormalHours}h normal · {manualWorkSummary.totalOtHours}h OT
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Working Days
             </label>
             <input
@@ -177,12 +210,12 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   workingDaysCount: Math.max(0, parseFloat(e.target.value) || 0),
                 })
               }
-              className="w-full px-2.5 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
+              className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Normal Hours
             </label>
             <input
@@ -196,12 +229,12 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   totalNormalHours: Math.max(0, parseFloat(e.target.value) || 0),
                 })
               }
-              className="w-full px-2.5 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
+              className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
+            <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
               OT Hours
             </label>
             <input
@@ -215,12 +248,12 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   totalOtHours: Math.max(0, parseFloat(e.target.value) || 0),
                 })
               }
-              className="w-full px-2.5 py-2 text-xs font-bold rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-white tabular-nums"
+              className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-white tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Rest Days Worked
             </label>
             <input
@@ -235,18 +268,18 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   restDaysWorkedCount: Math.max(0, parseFloat(e.target.value) || 0),
                 })
               }
-              className="w-full px-2.5 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
+              className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Public Holidays
             </label>
             <input
               type="number"
               min="0"
-              max="10"
+              max="11"
               step="1"
               value={manualWorkSummary.publicHolidaysWorkedCount}
               onChange={(e) =>
@@ -255,12 +288,12 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   publicHolidaysWorkedCount: Math.max(0, parseFloat(e.target.value) || 0),
                 })
               }
-              className="w-full px-2.5 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
+              className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
               Unpaid Leave Days
             </label>
             <input
@@ -275,58 +308,123 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   unpaidLeaveDaysCount: Math.max(0, parseFloat(e.target.value) || 0),
                 })
               }
-              className="w-full px-2.5 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
+              className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
             />
           </div>
         </div>
+
+        {/* MOM 72-Hour OT Limit Warning */}
+        {breakdown.exceedsMom72HrLimit && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              MOM Legal Limit Alert: Total overtime ({manualWorkSummary.totalOtHours} hrs) exceeds the standard MOM statutory limit of <strong>72 overtime hours per month</strong> (unless your employer holds a valid MOM exemption).
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Primary Configuration Cards */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-            Employment & Salary Configuration
-          </h2>
-          <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-            {breakdown.hourlyRateFormula}
-          </span>
+      {/* Sector + Formula Mode + Salary Configuration */}
+      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+        {/* Sector Preset Selector */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <label className="text-xs font-bold text-slate-900 dark:text-white">
+              Industry Sector (Singapore MOM Part IV Rule)
+            </label>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {SECTOR_OPTIONS.find((s) => s.id === (salarySettings.sector || 'construction'))?.capText}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {SECTOR_OPTIONS.map((sec) => {
+              const active = (salarySettings.sector || 'construction') === sec.id;
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => handleSectorChange(sec.id)}
+                  className={`p-3 rounded-xl border text-left transition-colors ${
+                    active
+                      ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-500 text-slate-900 dark:text-white'
+                      : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="text-xs font-bold">{sec.label}</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{sec.capText}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* 3 Calculation Basis Sections */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            {t.calculationBasis}
-          </label>
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
-            {(['monthly', 'daily', 'hourly'] as const).map((basis) => (
+        {/* Formula Mode Switch: MOM Statutory vs Existing $2.50/hr */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-900 dark:text-white mb-1.5">
+              {t.calculationBasis}
+            </label>
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+              {(['monthly', 'daily', 'hourly'] as const).map((basis) => (
+                <button
+                  key={basis}
+                  type="button"
+                  onClick={() => handleBasisChange(basis)}
+                  className={`py-2 px-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                    salarySettings.calculationBasis === basis
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {basis === 'monthly'
+                    ? t.basisMonthly
+                    : basis === 'daily'
+                      ? t.basisDaily
+                      : t.basisHourly}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-900 dark:text-white mb-1.5">
+              Hourly Basic Rate Formula
+            </label>
+            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
               <button
-                key={basis}
                 type="button"
-                onClick={() => handleBasisChange(basis)}
-                className={`py-2 px-1 text-[11px] sm:text-xs font-semibold rounded-lg transition-all capitalize ${
-                  salarySettings.calculationBasis === basis
+                onClick={() => handleRateModeChange('mom_statutory')}
+                className={`py-2 px-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  salarySettings.hourlyRateMode !== 'custom_hourly'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {basis === 'monthly'
-                  ? t.basisMonthly
-                  : basis === 'daily'
-                    ? t.basisDaily
-                    : t.basisHourly}
+                MOM Formula (12×Basic÷2288)
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => handleRateModeChange('custom_hourly')}
+                className={`py-2 px-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  salarySettings.hourlyRateMode === 'custom_hourly'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Existing Rate ($2.50 / hr)
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Inputs Row: Basic Salary / Daily Wage / Hourly Basic Rate + Working Days + Normal Hours */}
+        {/* Inputs Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {salarySettings.calculationBasis !== 'hourly' && (
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {salarySettings.calculationBasis === 'monthly'
                   ? t.basicSalaryLabel
-                  : 'Daily Wage (SGD)'}
+                  : 'Daily Basic Rate (SGD)'}
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">$</span>
@@ -343,39 +441,58 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   }
                   placeholder={
                     salarySettings.calculationBasis === 'monthly'
-                      ? 'Enter monthly basic'
-                      : 'Enter daily wage'
+                      ? 'e.g. 650 or 1200'
+                      : 'e.g. 32'
                   }
-                  className="w-full pl-7 pr-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full pl-7 pr-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
                 />
               </div>
+              {salarySettings.calculationBasis === 'monthly' && (
+                <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                  {[550, 650, 800, 1200, 2600].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        onUpdateSalarySettings({
+                          ...salarySettings,
+                          basicSalary: preset,
+                        })
+                      }
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-amber-100 dark:hover:bg-amber-950/50 tabular-nums"
+                    >
+                      ${preset}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Hourly Basic Rate of Pay ($2.50 / hr default) shown in ALL 3 sections */}
-          <div className={salarySettings.calculationBasis === 'hourly' ? 'sm:col-span-2 lg:col-span-2' : ''}>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Hourly Basic Rate of Pay (SGD / hr)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">$</span>
-              <input
-                type="number"
-                min="0"
-                step="0.05"
-                value={hourlyBasicRate}
-                onChange={(e) =>
-                  onUpdateSalarySettings({
-                    ...salarySettings,
-                    hourlyRateMode: 'fixed',
-                    customHourlyBasicRate: parseFloat(e.target.value) || 0,
-                  })
-                }
-                className="w-full pl-7 pr-12 py-2 text-xs font-bold rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-slate-900 dark:text-white"
-              />
-              <span className="absolute right-3 top-2.5 text-xs text-slate-500">/ hr</span>
+          {showCustomHourlyInput && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Hourly Basic Rate (SGD / hr)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">$</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.05"
+                  value={salarySettings.customHourlyBasicRate ?? 2.5}
+                  onChange={(e) =>
+                    onUpdateSalarySettings({
+                      ...salarySettings,
+                      customHourlyBasicRate: parseFloat(e.target.value) || 0,
+                    })
+                  }
+                  className="w-full pl-7 pr-12 py-2 text-xs font-bold rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-slate-900 dark:text-white tabular-nums"
+                />
+                <span className="absolute right-3 top-2.5 text-xs text-slate-500">/ hr</span>
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -392,8 +509,8 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
               className="w-full px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
             >
               <option value={6}>6 days / week</option>
-              <option value={5.5}>5.5 days / week (Alternate Sat)</option>
-              <option value={5}>5 days / week (Monday - Friday)</option>
+              <option value={5.5}>5.5 days / week (Alt Sat)</option>
+              <option value={5}>5 days / week (Mon - Fri)</option>
             </select>
           </div>
 
@@ -411,14 +528,14 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
               }
               className="w-full px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
             >
-              <option value={8}>8 hours per day</option>
-              <option value={8.8}>8.8 hours per day (5-day week)</option>
-              <option value={9}>9 hours per day</option>
+              <option value={8}>8 hours / day</option>
+              <option value={8.8}>8.8 hours / day (5-day week)</option>
+              <option value={9}>9 hours / day</option>
             </select>
           </div>
         </div>
 
-        {/* OT Multipliers Strip */}
+        {/* MOM OT & Rest Day & Public Holiday Rules */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -434,9 +551,9 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
               }
               className="w-full px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
             >
-              <option value={1.5}>1.5x (Standard Rate)</option>
+              <option value={1.5}>1.5x (MOM Minimum OT Rate)</option>
               <option value={2.0}>2.0x (Double Time)</option>
-              <option value={1.0}>1.0x (Flat Rate)</option>
+              <option value={1.0}>1.0x (Flat / Custom)</option>
             </select>
           </div>
 
@@ -445,18 +562,18 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
               {t.otMultiplierSunday}
             </label>
             <select
-              value={salarySettings.otMultiplierSundayRest}
+              value={salarySettings.restDayWorkRule || 'employer_full'}
               onChange={(e) =>
                 onUpdateSalarySettings({
                   ...salarySettings,
-                  otMultiplierSundayRest: parseFloat(e.target.value),
+                  restDayWorkRule: e.target.value as RestDayWorkRule,
                 })
               }
               className="w-full px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
             >
-              <option value={2.0}>2.0x / 2 Full Days Pay</option>
-              <option value={1.5}>1.5x Hourly Rate</option>
-              <option value={1.0}>1.0x Normal Pay</option>
+              <option value="employer_full">Employer Req (&gt;Half Day = 2x Daily)</option>
+              <option value="employer_half">Employer Req (≤Half Day = 1x Daily)</option>
+              <option value="worker_request">Worker Request (1x Daily Pay)</option>
             </select>
           </div>
 
@@ -474,43 +591,63 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
               }
               className="w-full px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
             >
-              <option value={2.0}>2.0x (+1 Day Gross Pay)</option>
-              <option value={1.5}>1.5x Rate</option>
+              <option value={1.0}>MOM Rule: +1 Extra Day Basic Pay</option>
+              <option value={2.0}>2x Extra Daily Pay</option>
             </select>
           </div>
         </div>
 
-        {/* Derived rates chip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-700/60">
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-slate-500">{t.hourlyRateDisplay}:</span>
-            <strong className="text-slate-900 dark:text-white tabular-nums text-sm font-bold">
+        {/* Part IV Cap Alert */}
+        {breakdown.exceedsPartIVCap && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
+            MOM Part IV Cap Applied: Statutory OT hourly rate is calculated using the ${breakdown.partIVSalaryCap.toLocaleString()} monthly cap ({salarySettings.sector === 'general' ? 'Non-Workman' : 'Workman'}).
+          </div>
+        )}
+
+        {/* Active Formula Summary Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div>
+            <div className="text-slate-500 dark:text-slate-400">{t.hourlyRateDisplay}</div>
+            <div className="text-base font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
               ${breakdown.hourlyRate.toFixed(2)} / hr
-            </strong>
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              {breakdown.hourlyRateFormula}
+            </div>
           </div>
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-slate-500">Overtime Rate ({salarySettings.otMultiplierNormal}x):</span>
-            <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums text-sm font-bold">
+
+          <div>
+            <div className="text-slate-500 dark:text-slate-400">
+              Overtime Rate ({salarySettings.otMultiplierNormal}x)
+            </div>
+            <div className="text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
               ${(breakdown.hourlyRate * (salarySettings.otMultiplierNormal || 1.5)).toFixed(2)} / hr
-            </strong>
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Hourly Basic × {salarySettings.otMultiplierNormal}
+            </div>
           </div>
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-slate-500">{t.dailyRateDisplay}:</span>
-            <strong className="text-slate-900 dark:text-white tabular-nums text-sm font-bold">
+
+          <div>
+            <div className="text-slate-500 dark:text-slate-400">{t.dailyRateDisplay}</div>
+            <div className="text-base font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
               ${breakdown.dailyRate.toFixed(2)} / day
-            </strong>
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Used for Rest Day, PH & Unpaid Leave
+            </div>
           </div>
         </div>
 
-        {/* Allowances & Deductions Accordion */}
+        {/* Allowances & Deductions */}
         <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
           <button
             type="button"
             onClick={() => setShowAdvancedSettings(!showAdvancedSettings)}
-            className="flex items-center justify-between w-full text-xs font-bold text-slate-700 dark:text-slate-200 gap-2 text-left"
+            className="flex items-center justify-between w-full text-xs font-bold text-slate-700 dark:text-slate-200 gap-2 text-left py-1"
           >
             <span>
-              Allowances & Deductions Management ({salarySettings.allowancesList?.length || 0} allowances,{' '}
+              Allowances & Authorized Deductions ({salarySettings.allowancesList?.length || 0} allowances,{' '}
               {salarySettings.deductionsList?.length || 0} deductions)
             </span>
             {showAdvancedSettings ? (
@@ -523,7 +660,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
           {showAdvancedSettings && (
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Allowances List */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
                 <span className="text-xs font-bold text-slate-900 dark:text-white block">
                   {t.allowancesSection}
                 </span>
@@ -532,7 +669,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   {(salarySettings.allowancesList || []).map((a) => (
                     <div
                       key={a.id}
-                      className="flex items-center justify-between text-xs p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
+                      className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
                     >
                       <span className="truncate">{a.name}</span>
                       <div className="flex items-center gap-2 shrink-0">
@@ -557,19 +694,19 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                     placeholder="e.g. Food Allowance"
                     value={newAllowanceName}
                     onChange={(e) => setNewAllowanceName(e.target.value)}
-                    className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
                   />
                   <input
                     type="number"
                     placeholder="Amt"
                     value={newAllowanceAmount}
                     onChange={(e) => setNewAllowanceAmount(e.target.value)}
-                    className="w-20 px-2 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    className="w-20 px-2 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={handleAddAllowance}
-                    className="p-2 rounded-xl bg-emerald-600 text-white shrink-0 hover:bg-emerald-700"
+                    className="p-2 rounded-lg bg-emerald-600 text-white shrink-0 hover:bg-emerald-700"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -577,7 +714,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
               </div>
 
               {/* Deductions List */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
                 <span className="text-xs font-bold text-slate-900 dark:text-white block">
                   {t.deductionsSection}
                 </span>
@@ -586,7 +723,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   {(salarySettings.deductionsList || []).map((d) => (
                     <div
                       key={d.id}
-                      className="flex items-center justify-between text-xs p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
+                      className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
                     >
                       <span className="truncate">{d.name}</span>
                       <div className="flex items-center gap-2 shrink-0">
@@ -608,22 +745,22 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                 <div className="flex items-center gap-2 pt-1">
                   <input
                     type="text"
-                    placeholder="e.g. Dorm Utility"
+                    placeholder="e.g. Dormitory Utility"
                     value={newDeductionName}
                     onChange={(e) => setNewDeductionName(e.target.value)}
-                    className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
                   />
                   <input
                     type="number"
                     placeholder="Amt"
                     value={newDeductionAmount}
                     onChange={(e) => setNewDeductionAmount(e.target.value)}
-                    className="w-20 px-2 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    className="w-20 px-2 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={handleAddDeduction}
-                    className="p-2 rounded-xl bg-red-600 text-white shrink-0 hover:bg-red-700"
+                    className="p-2 rounded-lg bg-red-600 text-white shrink-0 hover:bg-red-700"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -634,22 +771,27 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
         </div>
       </div>
 
-      {/* Salary Calculation Breakdown Summary Card */}
-      <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      {/* Salary Breakdown Summary Card */}
+      <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
             {t.salaryBreakdown}
           </h2>
           <button
+            type="button"
             onClick={() => setShowFormulasModal(true)}
-            className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 font-semibold hover:underline"
+            className="text-xs text-amber-600 dark:text-amber-400 font-semibold hover:underline"
           >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>{t.stepByStepFormula}</span>
+            View Step-by-Step Math
           </button>
         </div>
 
-        {/* 9 Line-Item Sections */}
+        {breakdown.deductionsExceed50Pct && (
+          <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200">
+            MOM Deduction Cap Alert: Authorized deductions exceed 50% of gross salary, which is generally restricted under the Singapore Employment Act.
+          </div>
+        )}
+
         <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
           <div className="py-2.5 flex items-center justify-between gap-2">
             <span className="text-slate-600 dark:text-slate-400">1. {t.basicPay}</span>
@@ -703,7 +845,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
             <span className="text-slate-600 dark:text-slate-400">
               7. {t.totalDeductions}{' '}
               {breakdown.unpaidLeaveDaysTotal > 0
-                ? `(including ${breakdown.unpaidLeaveDaysTotal}d unpaid leave)`
+                ? `(incl. ${breakdown.unpaidLeaveDaysTotal}d unpaid leave)`
                 : ''}
             </span>
             <span className="font-bold tabular-nums text-red-600 dark:text-red-400 shrink-0">
@@ -711,41 +853,42 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
             </span>
           </div>
 
-          <div className="py-3 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/40 px-3 rounded-xl mt-2 font-bold">
+          <div className="py-3 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/40 px-3.5 rounded-xl mt-2 font-bold">
             <span className="text-slate-800 dark:text-slate-200">8. {t.estimatedGross}</span>
             <span className="tabular-nums text-slate-900 dark:text-white text-sm shrink-0">
               ${breakdown.estimatedGrossSalary.toFixed(2)} SGD
             </span>
           </div>
 
-          <div className="py-3.5 flex items-center justify-between gap-3 bg-amber-500/15 dark:bg-amber-950/40 px-3.5 sm:px-4 rounded-2xl mt-2 font-bold border border-amber-300 dark:border-amber-900/60">
+          <div className="py-4 flex items-center justify-between gap-3 bg-amber-500/15 dark:bg-amber-950/40 px-4 rounded-xl mt-2 font-bold border border-amber-300 dark:border-amber-900/60">
             <div>
-              <span className="text-amber-900 dark:text-amber-200 text-xs sm:text-sm block">
+              <span className="text-amber-950 dark:text-amber-200 text-sm block">
                 9. {t.estimatedTakeHome}
               </span>
-              <span className="text-[10px] text-amber-800 dark:text-amber-400 font-normal">
+              <span className="text-[11px] text-amber-800 dark:text-amber-400 font-normal">
                 After authorized deductions & unpaid absences
               </span>
             </div>
-            <span className="tabular-nums text-slate-950 dark:text-amber-400 text-lg sm:text-xl font-extrabold shrink-0">
+            <span className="tabular-nums text-slate-950 dark:text-amber-400 text-xl font-extrabold shrink-0">
               ${breakdown.estimatedTakeHomeSalary.toFixed(2)} SGD
             </span>
           </div>
         </div>
       </div>
 
-      {/* Transparent Formula Step-by-Step Modal */}
+      {/* Formula Proof Modal */}
       {showFormulasModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 my-8">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 my-8">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <FileText className="w-4 h-4 text-amber-500" />
                 {t.stepByStepFormula}
               </h3>
               <button
+                type="button"
                 onClick={() => setShowFormulasModal(false)}
-                className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800"
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800"
               >
                 {t.close}
               </button>
@@ -755,7 +898,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
               {breakdown.formulaSteps.map((step, idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-xs"
+                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs"
                 >
                   <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white mb-1 gap-2">
                     <span>{step.label}</span>
@@ -774,7 +917,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
             </div>
 
             <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
-              * Entitlements must be matched against your In-Principle Approval (IPA) document submitted to MOM.
+              * Entitlements must be matched against your In-Principle Approval (IPA) and Key Employment Terms (KETs).
             </div>
           </div>
         </div>

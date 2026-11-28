@@ -5,8 +5,7 @@ import './index.css';
 if (
   typeof window !== 'undefined' &&
   'serviceWorker' in navigator &&
-  window.location.protocol.startsWith('http') &&
-  !(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+  window.location.protocol.startsWith('http')
 ) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
