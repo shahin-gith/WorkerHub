@@ -226,6 +226,58 @@ export function runAllEngineTests(): {
     );
   }
 
+  // Test 7: Opt-in Allowances & Deductions (House, Transport, OT, Phone, Extra, Other Claim; Utilities, Medical, Borrow)
+  {
+    const optInSettings: SalarySettings = {
+      ...DEFAULT_SALARY_SETTINGS,
+      sector: 'construction',
+      calculationBasis: 'monthly',
+      hourlyRateMode: 'custom_hourly',
+      customHourlyBasicRate: 2.5,
+      basicSalary: 700,
+      otMultiplierNormal: 1.5,
+      allowancesList: [
+        { id: 'preset_al_house', name: 'House Allowance', amount: 150 },
+        { id: 'preset_al_transport', name: 'Transport Allowance', amount: 60 },
+        { id: 'preset_al_ot', name: 'OT Allowance', amount: 40 },
+        { id: 'preset_al_phone', name: 'Phone Allowance', amount: 25 },
+        { id: 'preset_al_extra', name: 'Extra Allowance', amount: 50 },
+        { id: 'preset_al_other_claim', name: 'Any Other Claim', amount: 35 },
+      ],
+      deductionsList: [
+        { id: 'preset_de_utilities', name: 'House Utilities', amount: 45 },
+        { id: 'preset_de_medical', name: 'Medical', amount: 20 },
+        { id: 'preset_de_borrow', name: 'Borrow / Advance', amount: 100 },
+      ],
+    };
+    const summary: MonthlySummary = {
+      year: 2026,
+      month: 11,
+      workingDaysCount: 26,
+      restDaysWorkedCount: 0,
+      publicHolidaysWorkedCount: 0,
+      paidLeaveDaysCount: 0,
+      unpaidLeaveDaysCount: 0,
+      totalNormalHours: 208,
+      totalOtHours: 40, // 40 * 2.5 * 1.5 = $150
+      totalWorkingHours: 248,
+    };
+    const b = calculateMonthlySalary(optInSettings, summary);
+    // Allowances = 150 + 60 + 40 + 25 + 50 + 35 = 360
+    // Deductions = 45 + 20 + 100 = 165
+    // Gross = 700 + 150 + 360 = 1210
+    // Take-home = 1210 - 165 = 1045
+    assert(
+      'Opt-in Allowances ($360) & Deductions (Utilities/Medical/Borrow = $165) total count',
+      b.allowancesTotal === 360 &&
+        b.deductionsTotal === 165 &&
+        b.estimatedGrossSalary === 1210 &&
+        b.estimatedTakeHomeSalary === 1045,
+      'Allowances: $360, Deductions: $165, Gross: $1210, Net: $1045',
+      `Allowances: $${b.allowancesTotal}, Deductions: $${b.deductionsTotal}, Gross: $${b.estimatedGrossSalary}, Net: $${b.estimatedTakeHomeSalary}`
+    );
+  }
+
   const passed = results.filter((r) => r.passed).length;
   const failed = results.filter((r) => !r.passed).length;
 

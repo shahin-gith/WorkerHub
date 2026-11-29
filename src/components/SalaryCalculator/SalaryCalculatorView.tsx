@@ -5,12 +5,22 @@ import {
   Plus,
   Trash2,
   Info,
-  ChevronDown,
-  ChevronUp,
   FileText,
   Clock,
   AlertTriangle,
+  Check,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Cell,
+} from 'recharts';
 import {
   SalarySettings,
   ManualWorkSummary,
@@ -20,6 +30,7 @@ import {
   SectorPreset,
   HourlyRateMode,
   RestDayWorkRule,
+  AllowanceDeductionItem,
 } from '../../types';
 import { getTranslation } from '../../services/i18n';
 import { calculateMonthlySalary, STATUTORY_NOTICE } from '../../services/salaryEngine';
@@ -38,6 +49,51 @@ const SECTOR_OPTIONS: Array<{ id: SectorPreset; label: string; capText: string }
   { id: 'general', label: 'General / Non-Workman', capText: 'Non-workman · Part IV cap $2,600' },
 ];
 
+const ALLOWANCE_PRESETS: Array<{ id: string; label: string; labelBn: string }> = [
+  { id: 'preset_al_house', label: 'House Allowance', labelBn: 'বাসা ভাতা (House)' },
+  { id: 'preset_al_transport', label: 'Transport Allowance', labelBn: 'যাতায়াত ভাতা (Transport)' },
+  { id: 'preset_al_ot', label: 'OT Allowance', labelBn: 'ওটি ভাতা (OT)' },
+  { id: 'preset_al_phone', label: 'Phone Allowance', labelBn: 'ফোন ভাতা (Phone)' },
+  { id: 'preset_al_extra', label: 'Extra Allowance', labelBn: 'অতিরিক্ত ভাতা (Extra)' },
+  { id: 'preset_al_other_claim', label: 'Any Other Claim', labelBn: 'অন্যান্য ক্লেইম (Other Claim)' },
+];
+
+const DEDUCTION_PRESETS: Array<{ id: string; label: string; labelBn: string }> = [
+  { id: 'preset_de_utilities', label: 'House Utilities', labelBn: 'বাসা / ইউটিলিটি (Utilities)' },
+  { id: 'preset_de_medical', label: 'Medical', labelBn: 'মেডিকেল খরচ (Medical)' },
+  { id: 'preset_de_borrow', label: 'Borrow / Advance', labelBn: 'ধার / অগ্রিম (Borrow)' },
+];
+
+interface ChartDatum {
+  name: string;
+  amount: number;
+  color: string;
+  shareLabel?: string;
+}
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: ChartDatum }>;
+}
+
+const SalaryChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
+  if (!active || !payload || !payload.length) return null;
+  const item = payload[0].payload;
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 shadow-lg text-xs">
+      <div className="font-semibold text-slate-900 dark:text-white">{item.name}</div>
+      <div className="font-bold tabular-nums text-slate-800 dark:text-slate-200 mt-0.5">
+        ${item.amount.toFixed(2)} SGD
+      </div>
+      {item.shareLabel && (
+        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+          {item.shareLabel}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
   language,
   salarySettings,
@@ -47,8 +103,8 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
 }) => {
   const t = getTranslation(language);
 
-  const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
   const [showFormulasModal, setShowFormulasModal] = useState(false);
+  const [chartViewMode, setChartViewMode] = useState<'base_vs_ot' | 'all'>('base_vs_ot');
 
   const [newAllowanceName, setNewAllowanceName] = useState('');
   const [newAllowanceAmount, setNewAllowanceAmount] = useState('');
@@ -76,6 +132,58 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
     return calculateMonthlySalary(salarySettings, monthSummary);
   }, [salarySettings, monthSummary]);
 
+  const baseAndOtTotal = breakdown.normalPayTotal + breakdown.otPayTotal;
+  const baseSharePct =
+    baseAndOtTotal > 0 ? Math.round((breakdown.normalPayTotal / baseAndOtTotal) * 100) : 0;
+  const otSharePct = baseAndOtTotal > 0 ? Math.max(0, 100 - baseSharePct) : 0;
+
+  const chartData = useMemo<ChartDatum[]>(() => {
+    if (chartViewMode === 'base_vs_ot') {
+      return [
+        {
+          name: language === 'bn' ? 'মূল বেতন (Base)' : 'Base Salary',
+          amount: breakdown.normalPayTotal,
+          color: '#f59e0b',
+          shareLabel: `${baseSharePct}% of Base + OT`,
+        },
+        {
+          name: language === 'bn' ? 'ওভারটাইম (OT)' : 'Overtime Pay',
+          amount: breakdown.otPayTotal,
+          color: '#10b981',
+          shareLabel: `${otSharePct}% of Base + OT`,
+        },
+      ];
+    }
+
+    return [
+      {
+        name: language === 'bn' ? 'মূল বেতন' : 'Base Salary',
+        amount: breakdown.normalPayTotal,
+        color: '#f59e0b',
+      },
+      {
+        name: language === 'bn' ? 'ওভারটাইম' : 'Overtime',
+        amount: breakdown.otPayTotal,
+        color: '#10b981',
+      },
+      {
+        name: language === 'bn' ? 'রেস্ট / ছুটি' : 'Rest & PH',
+        amount: breakdown.sundayRestPayTotal + breakdown.phPayTotal,
+        color: '#0ea5e9',
+      },
+      {
+        name: language === 'bn' ? 'ভাতা (Allowances)' : 'Allowances',
+        amount: breakdown.allowancesTotal,
+        color: '#8b5cf6',
+      },
+      {
+        name: language === 'bn' ? 'কর্তন' : 'Deductions',
+        amount: breakdown.deductionsTotal + breakdown.unpaidLeaveDeductionTotal,
+        color: '#ef4444',
+      },
+    ];
+  }, [chartViewMode, breakdown, language, baseSharePct, otSharePct]);
+
   const handleSectorChange = (sector: SectorPreset) => {
     onUpdateSalarySettings({
       ...salarySettings,
@@ -98,12 +206,42 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
     });
   };
 
+  const toggleAllowancePreset = (preset: { id: string; label: string; labelBn: string }) => {
+    const current = salarySettings.allowancesList || [];
+    const exists = current.some((a) => a.id === preset.id);
+    if (exists) {
+      onUpdateSalarySettings({
+        ...salarySettings,
+        allowancesList: current.filter((a) => a.id !== preset.id),
+      });
+    } else {
+      const nextItem: AllowanceDeductionItem = {
+        id: preset.id,
+        name: preset.label,
+        amount: 0,
+      };
+      onUpdateSalarySettings({
+        ...salarySettings,
+        allowancesList: [...current, nextItem],
+      });
+    }
+  };
+
+  const updateAllowanceItem = (id: string, patch: Partial<AllowanceDeductionItem>) => {
+    onUpdateSalarySettings({
+      ...salarySettings,
+      allowancesList: (salarySettings.allowancesList || []).map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    });
+  };
+
   const handleAddAllowance = () => {
     if (!newAllowanceName.trim() || !newAllowanceAmount) return;
     const item = {
       id: `al-${Date.now()}`,
       name: newAllowanceName.trim(),
-      amount: parseFloat(newAllowanceAmount) || 0,
+      amount: Math.max(0, parseFloat(newAllowanceAmount) || 0),
     };
     onUpdateSalarySettings({
       ...salarySettings,
@@ -120,12 +258,42 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
     });
   };
 
+  const toggleDeductionPreset = (preset: { id: string; label: string; labelBn: string }) => {
+    const current = salarySettings.deductionsList || [];
+    const exists = current.some((d) => d.id === preset.id);
+    if (exists) {
+      onUpdateSalarySettings({
+        ...salarySettings,
+        deductionsList: current.filter((d) => d.id !== preset.id),
+      });
+    } else {
+      const nextItem: AllowanceDeductionItem = {
+        id: preset.id,
+        name: preset.label,
+        amount: 0,
+      };
+      onUpdateSalarySettings({
+        ...salarySettings,
+        deductionsList: [...current, nextItem],
+      });
+    }
+  };
+
+  const updateDeductionItem = (id: string, patch: Partial<AllowanceDeductionItem>) => {
+    onUpdateSalarySettings({
+      ...salarySettings,
+      deductionsList: (salarySettings.deductionsList || []).map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    });
+  };
+
   const handleAddDeduction = () => {
     if (!newDeductionName.trim() || !newDeductionAmount) return;
     const item = {
       id: `de-${Date.now()}`,
       name: newDeductionName.trim(),
-      amount: parseFloat(newDeductionAmount) || 0,
+      amount: Math.max(0, parseFloat(newDeductionAmount) || 0),
     };
     onUpdateSalarySettings({
       ...salarySettings,
@@ -372,7 +540,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                   onClick={() => handleBasisChange(basis)}
                   className={`py-2 px-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                     salarySettings.calculationBasis === basis
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -396,7 +564,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                 onClick={() => handleRateModeChange('mom_statutory')}
                 className={`py-2 px-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                   salarySettings.hourlyRateMode !== 'custom_hourly'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -407,7 +575,7 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
                 onClick={() => handleRateModeChange('custom_hourly')}
                 className={`py-2 px-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                   salarySettings.hourlyRateMode === 'custom_hourly'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -638,240 +806,471 @@ export const SalaryCalculatorView: React.FC<SalaryCalculatorViewProps> = ({
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Allowances & Deductions */}
-        <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
-          <button
-            type="button"
-            onClick={() => setShowAdvancedSettings(!showAdvancedSettings)}
-            className="flex items-center justify-between w-full text-xs font-bold text-slate-700 dark:text-slate-200 gap-2 text-left py-1"
-          >
-            <span>
-              Allowances & Authorized Deductions ({salarySettings.allowancesList?.length || 0} allowances,{' '}
-              {salarySettings.deductionsList?.length || 0} deductions)
-            </span>
-            {showAdvancedSettings ? (
-              <ChevronUp className="w-4 h-4 shrink-0" />
-            ) : (
-              <ChevronDown className="w-4 h-4 shrink-0" />
-            )}
-          </button>
+      {/* Optional Allowances & Deductions (Show only what user enables) */}
+      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+            {language === 'bn'
+              ? 'ঐচ্ছিক ভাতা ও কর্তন (শুধু প্রয়োজনীয়গুলো সিলেক্ট করুন)'
+              : 'Optional Allowances & Deductions (Select only what applies to you)'}
+          </h2>
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            +${breakdown.allowancesTotal.toFixed(2)} {language === 'bn' ? 'ভাতা' : 'allowances'} · -${breakdown.deductionsTotal.toFixed(2)} {language === 'bn' ? 'কর্তন' : 'deductions'}
+          </span>
+        </div>
 
-          {showAdvancedSettings && (
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Allowances List */}
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  {t.allowancesSection}
-                </span>
-
-                <div className="space-y-1.5">
-                  {(salarySettings.allowancesList || []).map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
-                    >
-                      <span className="truncate">{a.name}</span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums font-bold">
-                          +${Number(a.amount).toFixed(2)}
-                        </strong>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveAllowance(a.id)}
-                          className="text-slate-400 hover:text-red-500 p-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="text"
-                    placeholder="e.g. Food Allowance"
-                    value={newAllowanceName}
-                    onChange={(e) => setNewAllowanceName(e.target.value)}
-                    className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Amt"
-                    value={newAllowanceAmount}
-                    onChange={(e) => setNewAllowanceAmount(e.target.value)}
-                    className="w-20 px-2 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 tabular-nums"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddAllowance}
-                    className="p-2 rounded-lg bg-emerald-600 text-white shrink-0 hover:bg-emerald-700"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Deductions List */}
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  {t.deductionsSection}
-                </span>
-
-                <div className="space-y-1.5">
-                  {(salarySettings.deductionsList || []).map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
-                    >
-                      <span className="truncate">{d.name}</span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <strong className="text-red-600 dark:text-red-400 tabular-nums font-bold">
-                          -${Number(d.amount).toFixed(2)}
-                        </strong>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDeduction(d.id)}
-                          className="text-slate-400 hover:text-red-500 p-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="text"
-                    placeholder="e.g. Dormitory Utility"
-                    value={newDeductionName}
-                    onChange={(e) => setNewDeductionName(e.target.value)}
-                    className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Amt"
-                    value={newDeductionAmount}
-                    onChange={(e) => setNewDeductionAmount(e.target.value)}
-                    className="w-20 px-2 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 tabular-nums"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddDeduction}
-                    className="p-2 rounded-lg bg-red-600 text-white shrink-0 hover:bg-red-700"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Allowances Opt-In Card */}
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div>
+              <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                {t.allowancesSection}
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {language === 'bn'
+                  ? 'আপনি যে ভাতা পান শুধু সেটিতে ট্যাপ করুন — বাকিগুলো হিসাবের বাইরে থাকবে।'
+                  : 'Tap only the allowances you receive so unused items stay hidden.'}
+              </span>
             </div>
-          )}
+
+            {/* Opt-in Toggle Buttons */}
+            <div className="flex flex-wrap gap-1.5">
+              {ALLOWANCE_PRESETS.map((preset) => {
+                const isSelected = (salarySettings.allowancesList || []).some(
+                  (a) => a.id === preset.id
+                );
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => toggleAllowancePreset(preset)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-500'
+                    }`}
+                  >
+                    {isSelected ? <Check className="w-3 h-3 shrink-0" /> : <Plus className="w-3 h-3 shrink-0" />}
+                    <span>{language === 'bn' ? preset.labelBn : preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Selected Allowances */}
+            {(salarySettings.allowancesList || []).length > 0 && (
+              <div className="space-y-2 pt-1">
+                {(salarySettings.allowancesList || []).map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={a.name}
+                      onChange={(e) => updateAllowanceItem(a.id, { name: e.target.value })}
+                      aria-label="Allowance label"
+                      className="flex-1 min-w-0 bg-transparent font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:underline"
+                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold">+$</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0.00"
+                        value={a.amount || ''}
+                        onChange={(e) =>
+                          updateAllowanceItem(a.id, {
+                            amount: Math.max(0, parseFloat(e.target.value) || 0),
+                          })
+                        }
+                        aria-label={`${a.name} amount`}
+                        className="w-20 px-2 py-1 text-xs font-bold rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums text-right"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAllowance(a.id)}
+                        className="text-slate-400 hover:text-red-500 p-1"
+                        title="Remove allowance"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Custom Allowance Input */}
+            <div className="flex items-center gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+              <input
+                type="text"
+                placeholder={language === 'bn' ? 'অন্য ভাতার নাম...' : 'Add custom allowance...'}
+                value={newAllowanceName}
+                onChange={(e) => setNewAllowanceName(e.target.value)}
+                className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Amt"
+                value={newAllowanceAmount}
+                onChange={(e) => setNewAllowanceAmount(e.target.value)}
+                className="w-20 px-2 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
+              />
+              <button
+                type="button"
+                onClick={handleAddAllowance}
+                className="p-2 rounded-lg bg-emerald-600 text-white shrink-0 hover:bg-emerald-700"
+                title={t.addAllowance}
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Deductions Opt-In Card */}
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div>
+              <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                {t.deductionsSection}
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {language === 'bn'
+                  ? 'ইউটিলিটি, মেডিকেল বা ধার থাকলে শুধু সেটি সিলেক্ট করুন।'
+                  : 'Tap only the deductions that apply (utilities, medical, borrow).'}
+              </span>
+            </div>
+
+            {/* Opt-in Toggle Buttons */}
+            <div className="flex flex-wrap gap-1.5">
+              {DEDUCTION_PRESETS.map((preset) => {
+                const isSelected = (salarySettings.deductionsList || []).some(
+                  (d) => d.id === preset.id
+                );
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => toggleDeductionPreset(preset)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-rose-600 border-rose-600 text-white'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-rose-500'
+                    }`}
+                  >
+                    {isSelected ? <Check className="w-3 h-3 shrink-0" /> : <Plus className="w-3 h-3 shrink-0" />}
+                    <span>{language === 'bn' ? preset.labelBn : preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Selected Deductions */}
+            {(salarySettings.deductionsList || []).length > 0 && (
+              <div className="space-y-2 pt-1">
+                {(salarySettings.deductionsList || []).map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={d.name}
+                      onChange={(e) => updateDeductionItem(d.id, { name: e.target.value })}
+                      aria-label="Deduction label"
+                      className="flex-1 min-w-0 bg-transparent font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:underline"
+                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-rose-600 dark:text-rose-400 font-bold">-$</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0.00"
+                        value={d.amount || ''}
+                        onChange={(e) =>
+                          updateDeductionItem(d.id, {
+                            amount: Math.max(0, parseFloat(e.target.value) || 0),
+                          })
+                        }
+                        aria-label={`${d.name} amount`}
+                        className="w-20 px-2 py-1 text-xs font-bold rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums text-right"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDeduction(d.id)}
+                        className="text-slate-400 hover:text-red-500 p-1"
+                        title="Remove deduction"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Custom Deduction Input */}
+            <div className="flex items-center gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+              <input
+                type="text"
+                placeholder={language === 'bn' ? 'অন্য কর্তনের নাম...' : 'Add custom deduction...'}
+                value={newDeductionName}
+                onChange={(e) => setNewDeductionName(e.target.value)}
+                className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Amt"
+                value={newDeductionAmount}
+                onChange={(e) => setNewDeductionAmount(e.target.value)}
+                className="w-20 px-2 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white tabular-nums"
+              />
+              <button
+                type="button"
+                onClick={handleAddDeduction}
+                className="p-2 rounded-lg bg-rose-600 text-white shrink-0 hover:bg-rose-700"
+                title={t.addDeduction}
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Salary Breakdown Summary Card */}
-      <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {t.salaryBreakdown}
-          </h2>
-          <button
-            type="button"
-            onClick={() => setShowFormulasModal(true)}
-            className="text-xs text-amber-600 dark:text-amber-400 font-semibold hover:underline"
-          >
-            View Step-by-Step Math
-          </button>
-        </div>
-
-        {breakdown.deductionsExceed50Pct && (
-          <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200">
-            MOM Deduction Cap Alert: Authorized deductions exceed 50% of gross salary, which is generally restricted under the Singapore Employment Act.
-          </div>
-        )}
-
-        <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-          <div className="py-2.5 flex items-center justify-between gap-2">
-            <span className="text-slate-600 dark:text-slate-400">1. {t.basicPay}</span>
-            <span className="font-bold tabular-nums text-slate-900 dark:text-white shrink-0">
-              ${breakdown.normalPayTotal.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="py-2.5 flex items-center justify-between gap-2">
-            <span className="text-slate-600 dark:text-slate-400">2. Normal Working Hours</span>
-            <span className="font-bold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">
-              {breakdown.normalHoursTotal.toFixed(1)} hrs
-            </span>
-          </div>
-
-          <div className="py-2.5 flex items-center justify-between gap-2">
-            <span className="text-slate-600 dark:text-slate-400">
-              3. {t.otEarnings} ({breakdown.otHoursTotal.toFixed(1)} hrs × ${breakdown.hourlyRate.toFixed(2)} × {salarySettings.otMultiplierNormal}x)
-            </span>
-            <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
-              +${breakdown.otPayTotal.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="py-2.5 flex items-center justify-between gap-2">
-            <span className="text-slate-600 dark:text-slate-400">
-              4. {t.restDayEarnings} ({breakdown.sundayRestDaysTotal} days)
-            </span>
-            <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
-              +${breakdown.sundayRestPayTotal.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="py-2.5 flex items-center justify-between gap-2">
-            <span className="text-slate-600 dark:text-slate-400">
-              5. {t.phEarnings} ({breakdown.phDaysTotal} days)
-            </span>
-            <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
-              +${breakdown.phPayTotal.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="py-2.5 flex items-center justify-between gap-2">
-            <span className="text-slate-600 dark:text-slate-400">6. {t.totalAllowances}</span>
-            <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
-              +${breakdown.allowancesTotal.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="py-2.5 flex items-center justify-between gap-2">
-            <span className="text-slate-600 dark:text-slate-400">
-              7. {t.totalDeductions}{' '}
-              {breakdown.unpaidLeaveDaysTotal > 0
-                ? `(incl. ${breakdown.unpaidLeaveDaysTotal}d unpaid leave)`
-                : ''}
-            </span>
-            <span className="font-bold tabular-nums text-red-600 dark:text-red-400 shrink-0">
-              -${(breakdown.deductionsTotal + breakdown.unpaidLeaveDeductionTotal).toFixed(2)}
-            </span>
-          </div>
-
-          <div className="py-3 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/40 px-3.5 rounded-xl mt-2 font-bold">
-            <span className="text-slate-800 dark:text-slate-200">8. {t.estimatedGross}</span>
-            <span className="tabular-nums text-slate-900 dark:text-white text-sm shrink-0">
-              ${breakdown.estimatedGrossSalary.toFixed(2)} SGD
-            </span>
-          </div>
-
-          <div className="py-4 flex items-center justify-between gap-3 bg-amber-500/15 dark:bg-amber-950/40 px-4 rounded-xl mt-2 font-bold border border-amber-300 dark:border-amber-900/60">
+      {/* Salary Breakdown + Recharts Visualization Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left: Recharts Base Salary vs Overtime Pay Visualization */}
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
+          <div className="flex items-start justify-between gap-2 flex-wrap">
             <div>
-              <span className="text-amber-950 dark:text-amber-200 text-sm block">
-                9. {t.estimatedTakeHome}
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>
+                  {language === 'bn'
+                    ? 'মূল বেতন বনাম ওভারটাইম চার্ট'
+                    : 'Base Salary vs Overtime Pay'}
+                </span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                {language === 'bn' ? 'মূল বেতন' : 'Base'}: ${breakdown.normalPayTotal.toFixed(2)} ·{' '}
+                {language === 'bn' ? 'ওটি' : 'OT'}: ${breakdown.otPayTotal.toFixed(2)}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setChartViewMode('base_vs_ot')}
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                  chartViewMode === 'base_vs_ot'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Base vs OT
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartViewMode('all')}
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md whitespace-nowrap transition-colors ${
+                  chartViewMode === 'all'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                All Items
+              </button>
+            </div>
+          </div>
+
+          {breakdown.normalPayTotal === 0 && breakdown.otPayTotal === 0 && chartViewMode === 'base_vs_ot' ? (
+            <div className="h-64 flex flex-col items-center justify-center text-center px-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700">
+              <BarChart3 className="w-7 h-7 text-slate-400 mb-2" />
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Enter your basic salary and work hours above to visualize Base Salary vs Overtime Pay.
+              </p>
+            </div>
+          ) : (
+            <div className="h-64 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  margin={{ top: 12, right: 12, left: 0, bottom: 4 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" strokeOpacity={0.22} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `$${v}`}
+                    width={54}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(148, 163, 184, 0.1)' }}
+                    content={<SalaryChartTooltip />}
+                  />
+                  <Bar dataKey="amount" radius={[8, 8, 0, 0]} maxBarSize={68}>
+                    {chartData.map((entry, idx) => (
+                      <Cell key={`cell-${idx}`} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Share Split Ratio Indicator */}
+          <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between text-xs tabular-nums">
+              <span className="font-semibold text-amber-600 dark:text-amber-400">
+                {language === 'bn' ? 'মূল বেতন' : 'Base Salary'}: {baseSharePct}%
               </span>
-              <span className="text-[11px] text-amber-800 dark:text-amber-400 font-normal">
-                After authorized deductions & unpaid absences
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                {language === 'bn' ? 'ওভারটাইম আয়' : 'Overtime Pay'}: {otSharePct}%
               </span>
             </div>
-            <span className="tabular-nums text-slate-950 dark:text-amber-400 text-xl font-extrabold shrink-0">
-              ${breakdown.estimatedTakeHomeSalary.toFixed(2)} SGD
-            </span>
+            <div className="h-2 w-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 flex">
+              <div
+                className="bg-amber-500 transition-all duration-300"
+                style={{ width: `${baseSharePct}%` }}
+              />
+              <div
+                className="bg-emerald-500 transition-all duration-300"
+                style={{ width: `${otSharePct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Salary Breakdown Summary Card */}
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              {t.salaryBreakdown}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowFormulasModal(true)}
+              className="text-xs text-amber-600 dark:text-amber-400 font-semibold hover:underline"
+            >
+              View Step-by-Step Math
+            </button>
+          </div>
+
+          {breakdown.deductionsExceed50Pct && (
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200">
+              MOM Deduction Cap Alert: Authorized deductions exceed 50% of gross salary, which is generally restricted under the Singapore Employment Act.
+            </div>
+          )}
+
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            <div className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">1. {t.basicPay}</span>
+              <span className="font-bold tabular-nums text-slate-900 dark:text-white shrink-0">
+                ${breakdown.normalPayTotal.toFixed(2)}
+              </span>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">2. Normal Working Hours</span>
+              <span className="font-bold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">
+                {breakdown.normalHoursTotal.toFixed(1)} hrs
+              </span>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">
+                3. {t.otEarnings} ({breakdown.otHoursTotal.toFixed(1)} hrs × ${breakdown.hourlyRate.toFixed(2)} × {salarySettings.otMultiplierNormal}x)
+              </span>
+              <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
+                +${breakdown.otPayTotal.toFixed(2)}
+              </span>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">
+                4. {t.restDayEarnings} ({breakdown.sundayRestDaysTotal} days)
+              </span>
+              <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
+                +${breakdown.sundayRestPayTotal.toFixed(2)}
+              </span>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">
+                5. {t.phEarnings} ({breakdown.phDaysTotal} days)
+              </span>
+              <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
+                +${breakdown.phPayTotal.toFixed(2)}
+              </span>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">
+                6. {t.totalAllowances}
+                {(salarySettings.allowancesList || []).length > 0 && (
+                  <span className="text-slate-400 dark:text-slate-500">
+                    {' '}
+                    ({(salarySettings.allowancesList || []).map((a) => a.name).join(', ')})
+                  </span>
+                )}
+              </span>
+              <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
+                +${breakdown.allowancesTotal.toFixed(2)}
+              </span>
+            </div>
+
+            <div className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">
+                7. {t.totalDeductions}
+                {(salarySettings.deductionsList || []).length > 0 && (
+                  <span className="text-slate-400 dark:text-slate-500">
+                    {' '}
+                    ({(salarySettings.deductionsList || []).map((d) => d.name).join(', ')})
+                  </span>
+                )}
+                {breakdown.unpaidLeaveDaysTotal > 0
+                  ? ` (incl. ${breakdown.unpaidLeaveDaysTotal}d unpaid leave)`
+                  : ''}
+              </span>
+              <span className="font-bold tabular-nums text-red-600 dark:text-red-400 shrink-0">
+                -${(breakdown.deductionsTotal + breakdown.unpaidLeaveDeductionTotal).toFixed(2)}
+              </span>
+            </div>
+
+            <div className="py-3 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/40 px-3.5 rounded-xl mt-2 font-bold">
+              <span className="text-slate-800 dark:text-slate-200">8. {t.estimatedGross}</span>
+              <span className="tabular-nums text-slate-900 dark:text-white text-sm shrink-0">
+                ${breakdown.estimatedGrossSalary.toFixed(2)} SGD
+              </span>
+            </div>
+
+            <div className="py-4 flex items-center justify-between gap-3 bg-amber-500/15 dark:bg-amber-950/40 px-4 rounded-xl mt-2 font-bold border border-amber-300 dark:border-amber-900/60">
+              <div>
+                <span className="text-amber-950 dark:text-amber-200 text-sm block">
+                  9. {t.estimatedTakeHome}
+                </span>
+                <span className="text-[11px] text-amber-800 dark:text-amber-400 font-normal">
+                  After authorized deductions & unpaid absences
+                </span>
+              </div>
+              <span className="tabular-nums text-slate-950 dark:text-amber-400 text-xl font-extrabold shrink-0">
+                ${breakdown.estimatedTakeHomeSalary.toFixed(2)} SGD
+              </span>
+            </div>
           </div>
         </div>
       </div>
