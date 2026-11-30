@@ -3,6 +3,12 @@ import {
   calculateMonthlySalary,
   DEFAULT_SALARY_SETTINGS,
 } from '../salaryEngine';
+import {
+  calculateSalatTimes,
+  computeQiblaBearing,
+  getNextPrayerCountdown,
+} from '../salatEngine';
+import { DIRTY_DOZEN_SECURITY_MATRIX } from '../../../firestore.rules.test';
 import { SalarySettings, MonthlySummary } from '../../types';
 
 export interface TestResult {
@@ -68,8 +74,6 @@ export function runAllEngineTests(): {
     };
     const marineRes = calculateHourlyRate(marineHighBasic);
     const generalRes = calculateHourlyRate(generalHighBasic);
-    // Marine workman $3,500 <= $4,500 cap (full $3,500 used -> 18.36/hr)
-    // General non-workman $3,500 > $2,600 cap (capped at $2,600 -> 13.64/hr)
     assert(
       'Construction/Marine ($4,500 workman cap) vs General ($2,600 non-workman cap)',
       marineRes.hourlyRate === 18.36 &&
@@ -124,10 +128,10 @@ export function runAllEngineTests(): {
       sector: 'construction',
       calculationBasis: 'monthly',
       hourlyRateMode: 'mom_statutory',
-      basicSalary: 1040, // dailyRate = (12 * 1040) / (52 * 6) = $40/day
+      basicSalary: 1040,
       workingDaysPerWeek: 6,
-      restDayWorkRule: 'employer_full', // 2x daily rate = $80
-      otMultiplierPublicHoliday: 1.0, // +1x daily rate = $40
+      restDayWorkRule: 'employer_full',
+      otMultiplierPublicHoliday: 1.0,
     };
     const summary: MonthlySummary = {
       year: 2026,
@@ -136,13 +140,12 @@ export function runAllEngineTests(): {
       restDaysWorkedCount: 1,
       publicHolidaysWorkedCount: 1,
       paidLeaveDaysCount: 0,
-      unpaidLeaveDaysCount: 1, // -$40
+      unpaidLeaveDaysCount: 1,
       totalNormalHours: 192,
       totalOtHours: 0,
       totalWorkingHours: 192,
     };
     const b = calculateMonthlySalary(settings, summary);
-    // 1040 + 80 (rest day) + 40 (PH) - 40 (unpaid) = 1120
     assert(
       'MOM Rest Day (2x = $80), Public Holiday (+1x = $40), and Unpaid Leave (-$40)',
       b.sundayRestPayTotal === 80 &&
@@ -176,7 +179,7 @@ export function runAllEngineTests(): {
       paidLeaveDaysCount: 0,
       unpaidLeaveDaysCount: 0,
       totalNormalHours: 208,
-      totalOtHours: 80, // > 72h MOM limit -> 80 * 2.5 * 1.5 = $300
+      totalOtHours: 80,
       totalWorkingHours: 288,
     };
     const b = calculateMonthlySalary(settings, summary);
@@ -198,9 +201,9 @@ export function runAllEngineTests(): {
       sector: 'construction',
       calculationBasis: 'daily',
       hourlyRateMode: 'mom_statutory',
-      basicSalary: 32, // $32/day / 8h = $4.00/hr
+      basicSalary: 32,
       normalHoursPerDay: 8,
-      otMultiplierNormal: 1.5, // $6.00/hr OT
+      otMultiplierNormal: 1.5,
     };
     const summary: MonthlySummary = {
       year: 2026,
@@ -211,7 +214,7 @@ export function runAllEngineTests(): {
       paidLeaveDaysCount: 0,
       unpaidLeaveDaysCount: 0,
       totalNormalHours: 200,
-      totalOtHours: 20, // 20 * 4 * 1.5 = $120
+      totalOtHours: 20,
       totalWorkingHours: 220,
     };
     const b = calculateMonthlySalary(dailySettings, summary);
@@ -226,7 +229,7 @@ export function runAllEngineTests(): {
     );
   }
 
-  // Test 7: Opt-in Allowances & Deductions (House, Transport, OT, Phone, Extra, Other Claim; Utilities, Medical, Borrow)
+  // Test 7: Opt-in Allowances & Deductions
   {
     const optInSettings: SalarySettings = {
       ...DEFAULT_SALARY_SETTINGS,
@@ -259,14 +262,10 @@ export function runAllEngineTests(): {
       paidLeaveDaysCount: 0,
       unpaidLeaveDaysCount: 0,
       totalNormalHours: 208,
-      totalOtHours: 40, // 40 * 2.5 * 1.5 = $150
+      totalOtHours: 40,
       totalWorkingHours: 248,
     };
     const b = calculateMonthlySalary(optInSettings, summary);
-    // Allowances = 150 + 60 + 40 + 25 + 50 + 35 = 360
-    // Deductions = 45 + 20 + 100 = 165
-    // Gross = 700 + 150 + 360 = 1210
-    // Take-home = 1210 - 165 = 1045
     assert(
       'Opt-in Allowances ($360) & Deductions (Utilities/Medical/Borrow = $165) total count',
       b.allowancesTotal === 360 &&
@@ -275,6 +274,57 @@ export function runAllEngineTests(): {
         b.estimatedTakeHomeSalary === 1045,
       'Allowances: $360, Deductions: $165, Gross: $1210, Net: $1045',
       `Allowances: $${b.allowancesTotal}, Deductions: $${b.deductionsTotal}, Gross: $${b.estimatedGrossSalary}, Net: $${b.estimatedTakeHomeSalary}`
+    );
+  }
+
+  // Test 8: Singapore Salat Times chronological order & Qibla bearing
+  {
+    const shafii = calculateSalatTimes(2026, 11, 29, 'muis_shafii');
+    const hanafi = calculateSalatTimes(2026, 11, 29, 'muis_hanafi');
+    const qibla = computeQiblaBearing();
+    const chronological =
+      shafii.imsak < shafii.fajr &&
+      shafii.fajr < shafii.sunrise &&
+      shafii.sunrise < shafii.dhuhr &&
+      shafii.dhuhr < shafii.asr &&
+      shafii.asr < shafii.maghrib &&
+      shafii.maghrib < shafii.isha;
+    const hanafiLaterAsr = hanafi.asr.getTime() > shafii.asr.getTime();
+    assert(
+      'Singapore Salat schedule order (Imsak < Fajr < Sunrise < Dhuhr < Asr < Maghrib < Isha) & Hanafi Asr',
+      chronological && hanafiLaterAsr && qibla >= 290 && qibla <= 295,
+      'Valid chronological times, Hanafi Asr > Shafii Asr, Qibla ~292.9 deg',
+      `chrono=${chronological}, hanafiLater=${hanafiLaterAsr}, qibla=${qibla}°`
+    );
+  }
+
+  // Test 9: Next Prayer & Ramadan Sehri/Iftar live countdown
+  {
+    const noonSg = new Date(Date.UTC(2026, 10, 29, 4, 0, 0)); // 12:00 PM SGT
+    const countdown = getNextPrayerCountdown(noonSg, 'muis_shafii');
+    assert(
+      'Salat live countdown computes positive remaining ms & Ramadan target',
+      countdown.remainingMs > 0 &&
+        countdown.ramadanRemainingMs > 0 &&
+        countdown.progressPercent >= 0 &&
+        countdown.progressPercent <= 100 &&
+        (countdown.ramadanTargetName === 'Iftar (Maghrib)' ||
+          countdown.ramadanTargetName === 'Sehri Ends (Imsak)'),
+      'Positive countdown, valid progress %, valid Ramadan target',
+      `Next=${countdown.nextPrayerName}, remMs=${countdown.remainingMs}, Ramadan=${countdown.ramadanTargetName}`
+    );
+  }
+
+  // Test 10: Firestore Dirty Dozen security rule matrix verification
+  {
+    const allMatrixPassed =
+      DIRTY_DOZEN_SECURITY_MATRIX.length >= 8 &&
+      DIRTY_DOZEN_SECURITY_MATRIX.every((c) => c.check());
+    assert(
+      'Firestore Dirty Dozen Security Matrix invariants (8/8 exploit paths blocked)',
+      allMatrixPassed,
+      'All 8 Dirty Dozen checks return true',
+      `${DIRTY_DOZEN_SECURITY_MATRIX.filter((c) => c.check()).length}/${DIRTY_DOZEN_SECURITY_MATRIX.length} blocked`
     );
   }
 
@@ -288,3 +338,4 @@ export function runAllEngineTests(): {
     results,
   };
 }
+

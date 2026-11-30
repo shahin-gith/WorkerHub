@@ -9,6 +9,9 @@ export const translations = {
     // Navigation
     navDashboard: 'Dashboard',
     navSalary: 'Salary & OT',
+    navCommunity: 'Posts',
+    navMarketplace: 'Buy/Sell/Rent',
+    navSalat: 'Salat Time',
     navExplore: 'Explore SG',
     navTraining: 'Training',
     navHelp: 'Facilities & Help',
@@ -155,6 +158,9 @@ export const translations = {
     // Navigation
     navDashboard: 'ড্যাশবোর্ড',
     navSalary: 'বেতন ও ওটি',
+    navCommunity: 'পোস্ট ও আড্ডা',
+    navMarketplace: 'কেনাবেচা ও ভাড়া',
+    navSalat: 'নামাজের সময়',
     navExplore: 'সিঙ্গাপুর ভ্রমণ',
     navTraining: 'শিক্ষা ও ট্রেনিং',
     navHelp: 'সুবিধা ও সাহায্য',

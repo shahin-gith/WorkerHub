@@ -199,3 +199,113 @@ export interface DashboardCardConfig {
   showQuickActions: boolean;
   showEmergencyHelp: boolean;
 }
+
+export type PostCategory =
+  | 'general'
+  | 'work_tips'
+  | 'housing'
+  | 'food_hangout'
+  | 'question'
+  | 'safety';
+
+export type DiscordEmojiKey =
+  | 'thumbsup'
+  | 'heart'
+  | 'fire'
+  | 'laugh'
+  | 'pray'
+  | 'clap';
+
+export interface CommunityPost {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorPhotoUrl?: string;
+  category: PostCategory;
+  title: string;
+  content: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface PostComment {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  authorPhotoUrl?: string;
+  content: string;
+  createdAtMs: number;
+}
+
+export interface PostReaction {
+  id: string;
+  postId: string;
+  userId: string;
+  userName: string;
+  emojiKey: DiscordEmojiKey;
+  createdAtMs: number;
+}
+
+export type ListingType = 'sell' | 'buy' | 'rent';
+export type MarketCategory =
+  | 'room_housing'
+  | 'electronics'
+  | 'furniture'
+  | 'kitchen'
+  | 'bicycle_mobility'
+  | 'clothing_ppe'
+  | 'daily_essentials'
+  | 'other';
+export type PricePeriod = 'fixed' | 'per_month' | 'per_week' | 'per_day';
+export type ItemCondition = 'new' | 'like_new' | 'good' | 'fair' | 'na';
+export type ListingStatus = 'available' | 'reserved' | 'closed';
+export type ContactPolicy = 'signed_in_terms' | 'owner_approval' | 'hidden';
+export type ContactAccessStatus = 'pending' | 'approved' | 'declined';
+
+export interface MarketListing {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  listingType: ListingType;
+  category: MarketCategory;
+  title: string;
+  description: string;
+  price: number;
+  pricePeriod: PricePeriod;
+  negotiable: boolean;
+  condition: ItemCondition;
+  location: string;
+  status: ListingStatus;
+  contactPolicy: ContactPolicy;
+  contactConditions: string;
+  imageDataUrl?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ListingPrivateContact {
+  ownerId: string;
+  phone?: string;
+  whatsapp?: string;
+  email?: string;
+  preferredTime?: string;
+  pickupNote?: string;
+  updatedAtMs?: number;
+}
+
+export interface ListingContactAccess {
+  id: string;
+  listingId: string;
+  listingOwnerId: string;
+  requesterId: string;
+  requesterName: string;
+  acceptedTerms: boolean;
+  note?: string;
+  status: ContactAccessStatus;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export type SalatMethodId = 'muis_shafii' | 'muis_hanafi' | 'karachi_hanafi';
+

@@ -2,6 +2,9 @@ import React from 'react';
 import {
   LayoutDashboard,
   Calculator,
+  MessageSquare,
+  ShoppingBag,
+  Moon,
   Compass,
   GraduationCap,
   MoreHorizontal,
@@ -17,6 +20,9 @@ import { getTranslation } from '../../services/i18n';
 export type ActiveTab =
   | 'dashboard'
   | 'salary'
+  | 'community'
+  | 'marketplace'
+  | 'salat'
   | 'explore'
   | 'training'
   | 'help'
@@ -44,11 +50,38 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const mainTabs = [
     { id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard },
     { id: 'salary', label: t.navSalary, icon: Calculator },
-    { id: 'explore', label: t.navExplore, icon: Compass },
-    { id: 'training', label: t.navTraining, icon: GraduationCap },
+    { id: 'community', label: t.navCommunity, icon: MessageSquare },
+    { id: 'marketplace', label: t.navMarketplace, icon: ShoppingBag },
   ] as const;
 
   const moreItems = [
+    {
+      id: 'salat',
+      label: t.navSalat,
+      icon: Moon,
+      desc:
+        language === 'bn'
+          ? 'সিঙ্গাপুর নামাজের সময়, সেহরি-ইফতার ও কিবলা'
+          : 'Singapore prayer times, Sehri, Iftar, sunrise & Qibla',
+    },
+    {
+      id: 'explore',
+      label: t.navExplore,
+      icon: Compass,
+      desc:
+        language === 'bn'
+          ? 'ফ্রি ও কম খরচে সিঙ্গাপুর ভ্রমণ স্পট'
+          : '16+ free & budget spots around Singapore',
+    },
+    {
+      id: 'training',
+      label: t.navTraining,
+      icon: GraduationCap,
+      desc:
+        language === 'bn'
+          ? 'CSOC, SSIC, BCA R1 ও ফ্রি ক্লাস'
+          : 'CSOC, SSIC, BCA R1 upgrading & free classes',
+    },
     {
       id: 'help',
       label: t.navHelp,
@@ -87,7 +120,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     },
   ] as const;
 
-  const desktopUtilityItems = moreItems.filter((item) => item.id !== 'help');
+  const desktopUtilityItems = moreItems.filter((item) => item.id !== 'salat');
   const isMoreActive = moreItems.some((item) => item.id === activeTab);
 
   return (
@@ -110,6 +143,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 {t.navMore}
               </h3>
               <button
+                type="button"
                 onClick={() => setShowMoreDrawer(false)}
                 className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 px-2 py-1 rounded"
               >
@@ -124,6 +158,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => {
                       onTabChange(item.id);
                       setShowMoreDrawer(false);
@@ -169,6 +204,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => {
                   onTabChange(tab.id);
                   setShowMoreDrawer(false);
@@ -198,6 +234,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           })}
 
           <button
+            type="button"
             onClick={() => setShowMoreDrawer(!showMoreDrawer)}
             className="flex flex-col items-center justify-center h-full min-h-[48px] py-1 transition-all active:scale-95"
           >
@@ -225,10 +262,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
       {/* Desktop Secondary Tools Strip (Primary links live in TopBar) */}
       <div className="no-print hidden md:block bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 flex items-center justify-between py-1.5">
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-2">
-              {language === 'bn' ? 'দরকারি টুলস' : 'Worker Tools'}
+        <div className="max-w-6xl mx-auto px-4 flex items-center justify-between py-1.5 gap-2">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-2 whitespace-nowrap shrink-0">
+              {language === 'bn' ? 'দরকারি টুলস' : 'SG Guide & Tools'}
             </span>
             {desktopUtilityItems.map((item) => {
               const Icon = item.icon;
@@ -236,23 +273,24 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => onTabChange(item.id)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/70'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   {item.label}
                 </button>
               );
             })}
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
             {language === 'bn'
-              ? 'সিঙ্গাপুর প্রবাসী শ্রমিকদের জন্য ফ্রি ওয়েব গাইড'
-              : 'MOM Rules · Free SG Guide · Works as Web App'}
+              ? 'MOM হিসাব · কমিউনিটি · নামাজ'
+              : 'MOM Pay · Posts · Market · Salat'}
           </span>
         </div>
       </div>

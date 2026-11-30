@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { User } from 'firebase/auth';
 import {
   Briefcase,
   Calendar,
@@ -9,7 +10,11 @@ import {
   GraduationCap,
   Languages,
   LifeBuoy,
+  LogIn,
+  MessageSquare,
+  Moon,
   ShieldAlert,
+  ShoppingBag,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -22,6 +27,11 @@ import {
 } from '../../types';
 import { getTranslation } from '../../services/i18n';
 import { calculateMonthlySalary } from '../../services/salaryEngine';
+import {
+  formatCountdownMs,
+  formatSgTime,
+  getNextPrayerCountdown,
+} from '../../services/salatEngine';
 import { ActiveTab } from '../Navigation/BottomNav';
 
 interface DashboardViewProps {
@@ -31,6 +41,9 @@ interface DashboardViewProps {
   dashboardConfig: DashboardCardConfig;
   onUpdateDashboardConfig: (cfg: DashboardCardConfig) => void;
   onNavigate: (tab: ActiveTab) => void;
+  user: User | null;
+  authReady: boolean;
+  onSignIn: () => Promise<void>;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -40,11 +53,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   dashboardConfig,
   onUpdateDashboardConfig,
   onNavigate,
+  user,
+  authReady,
+  onSignIn,
 }) => {
   const t = getTranslation(language);
   const [showConfigModal, setShowConfigModal] = useState(false);
+  const [now, setNow] = useState<Date>(() => new Date());
 
-  const now = new Date();
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
 
@@ -54,6 +75,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     month: 'long',
     day: 'numeric',
   });
+
+  const nextSalat = getNextPrayerCountdown(now, 'muis_shafii');
 
   const monthSummary: MonthlySummary = {
     year: currentYear,
@@ -104,10 +127,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span>{todayFormatted}</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
-            {language === 'bn' ? 'স্বাগতম, প্রবাসী ভাই' : 'Welcome to WorkerHub Singapore'}
+            {user?.displayName
+              ? language === 'bn'
+                ? `স্বাগতম, ${user.displayName.split(' ')[0]}`
+                : `Welcome, ${user.displayName.split(' ')[0]}`
+              : language === 'bn'
+                ? 'স্বাগতম, ওয়ার্কারহাব সিঙ্গাপুর'
+                : 'Welcome to WorkerHub Singapore'}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-            {sectorLabel} · {rateModeLabel} · {salaryBreakdown.exceedsMom72HrLimit
+            {sectorLabel} · {rateModeLabel} ·{' '}
+            {salaryBreakdown.exceedsMom72HrLimit
               ? language === 'bn'
                 ? `ওটি ${manualWorkSummary.totalOtHours.toFixed(0)} ঘণ্টা (৭২ ঘণ্টার MOM সীমা অতিক্রম)`
                 : `${manualWorkSummary.totalOtHours.toFixed(0)}h OT (Exceeds 72h MOM cap)`
@@ -127,6 +157,72 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <span className="hidden sm:inline">{t.customizeDashboard}</span>
         </button>
       </div>
+
+      {/* Live Next Salat & Sehri/Iftar Strip */}
+      <button
+        type="button"
+        onClick={() => onNavigate('salat')}
+        className="w-full p-4 rounded-2xl bg-slate-900 dark:bg-slate-900 border border-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hover:border-emerald-500/60 transition-colors shadow-xs"
+      >
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-400 shrink-0">
+            <Moon className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+              {language === 'bn' ? 'সিঙ্গাপুর নামাজের সময়' : 'Singapore Salat Live'}
+            </div>
+            <div className="text-sm sm:text-base font-bold text-white tabular-nums mt-0.5">
+              {language === 'bn' ? 'পরবর্তী ওয়াক্ত:' : 'Next:'} {nextSalat.nextPrayerName} ·{' '}
+              {formatSgTime(nextSalat.nextPrayerTime)}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 tabular-nums">
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-slate-400">
+              {language === 'bn' ? 'বাকি সময়' : 'Remaining'}
+            </div>
+            <div className="text-sm font-bold text-amber-400">
+              {formatCountdownMs(nextSalat.remainingMs)}
+            </div>
+          </div>
+          <div className="pl-4 border-l border-slate-800">
+            <div className="text-[10px] uppercase tracking-wider text-slate-400">
+              {nextSalat.ramadanTargetName}
+            </div>
+            <div className="text-sm font-bold text-emerald-300">
+              {formatSgTime(nextSalat.ramadanTargetTime)}
+            </div>
+          </div>
+        </div>
+      </button>
+
+      {/* Google Sign-in Bar (if not authenticated) */}
+      {authReady && !user && (
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white">
+              {language === 'bn'
+                ? 'পোস্ট করতে এবং কেনাবেচা ও ভাড়ার নম্বর দেখতে গুগল দিয়ে লগইন করুন'
+                : 'Sign in with Google to post, react on community posts, or list & contact sellers'}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {language === 'bn'
+                ? 'ফায়ারবেস অথেনটিকেশনের মাধ্যমে নিরাপদ এক-ক্লিক লগইন।'
+                : 'Secured by Firebase Google Authentication — one click, no password needed.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onSignIn()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shrink-0 self-start sm:self-center transition-colors"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            {language === 'bn' ? 'গুগল দিয়ে লগইন করুন' : 'Sign in with Google'}
+          </button>
+        </div>
+      )}
 
       {/* Salary & Work Estimate Summary Grid */}
       {dashboardConfig.showSalaryEstimate && (
@@ -250,6 +346,54 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="text-xs sm:text-sm leading-tight">{t.calculateSalary}</div>
                 <div className="text-[11px] font-medium text-slate-900/75 mt-0.5">
                   {language === 'bn' ? 'কনস্ট্রাকশন ও মেরিন' : 'Construction & Marine'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('community')}
+              className="flex items-center gap-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-bold transition-all text-left shadow-xs"
+            >
+              <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 shrink-0">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs sm:text-sm leading-tight">{t.navCommunity}</div>
+                <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === 'bn' ? 'পোস্ট, কমেন্ট ও রিয়্যাকশন' : 'Posts, comments & reactions'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('marketplace')}
+              className="flex items-center gap-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-bold transition-all text-left shadow-xs"
+            >
+              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 shrink-0">
+                <ShoppingBag className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs sm:text-sm leading-tight">{t.navMarketplace}</div>
+                <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === 'bn' ? 'নিত্যপণ্য, রুম ও কন্টাক্ট' : 'Daily items, rooms & terms'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('salat')}
+              className="flex items-center gap-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-bold transition-all text-left shadow-xs"
+            >
+              <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 shrink-0">
+                <Moon className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs sm:text-sm leading-tight">{t.navSalat}</div>
+                <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === 'bn' ? 'সেহরি-ইফতার ও কিবলা' : 'Sehri, Iftar, Qibla & Tasbih'}
                 </div>
               </div>
             </button>

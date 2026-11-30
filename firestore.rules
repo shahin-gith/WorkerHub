@@ -1,0 +1,315 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'msreja.2019@gmail.com'
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'email', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'category', 'title', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'category', 'title', 'content', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500))
+        && data.category in ['general', 'work_tips', 'housing', 'food_hangout', 'question', 'safety']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.content is string && data.content.size() >= 2 && data.content.size() <= 3000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidComment(data, postId) {
+      return data.keys().hasAll(['postId', 'authorId', 'authorName', 'content', 'createdAt'])
+        && data.keys().hasOnly(['postId', 'authorId', 'authorName', 'authorPhotoUrl', 'content', 'createdAt'])
+        && data.postId == postId
+        && isValidId(data.postId)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500))
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 1200
+        && data.createdAt == request.time;
+    }
+
+    function isValidReaction(data, postId, reactionId) {
+      return data.keys().hasAll(['postId', 'userId', 'userName', 'emojiKey', 'createdAt'])
+        && data.keys().hasOnly(['postId', 'userId', 'userName', 'emojiKey', 'createdAt'])
+        && data.postId == postId
+        && isValidId(data.postId)
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.emojiKey in ['thumbsup', 'heart', 'fire', 'laugh', 'pray', 'clap']
+        && reactionId == (request.auth.uid + '_' + data.emojiKey)
+        && data.createdAt == request.time;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerName', 'listingType', 'category', 'title', 'description',
+          'price', 'pricePeriod', 'negotiable', 'condition', 'location',
+          'status', 'contactPolicy', 'contactConditions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerName', 'listingType', 'category', 'title', 'description',
+          'price', 'pricePeriod', 'negotiable', 'condition', 'location',
+          'status', 'contactPolicy', 'contactConditions', 'imageDataUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.listingType in ['sell', 'buy', 'rent']
+        && data.category in [
+          'room_housing', 'electronics', 'furniture', 'kitchen',
+          'bicycle_mobility', 'clothing_ppe', 'daily_essentials', 'other'
+        ]
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.description is string && data.description.size() >= 4 && data.description.size() <= 2500
+        && data.price is number && data.price >= 0 && data.price <= 1000000
+        && data.pricePeriod in ['fixed', 'per_month', 'per_week', 'per_day']
+        && data.negotiable is bool
+        && data.condition in ['new', 'like_new', 'good', 'fair', 'na']
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 120
+        && data.status in ['available', 'reserved', 'closed']
+        && data.contactPolicy in ['signed_in_terms', 'owner_approval', 'hidden']
+        && data.contactConditions is string && data.contactConditions.size() >= 4 && data.contactConditions.size() <= 400
+        && (!('imageDataUrl' in data) || (data.imageDataUrl is string && data.imageDataUrl.size() <= 250000))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'phone', 'whatsapp', 'email', 'preferredTime', 'pickupNote', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 32))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('preferredTime' in data) || (data.preferredTime is string && data.preferredTime.size() <= 120))
+        && (!('pickupNote' in data) || (data.pickupNote is string && data.pickupNote.size() <= 300))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidContactAccess(data, listingId, requesterId) {
+      return data.keys().hasAll([
+          'listingId', 'listingOwnerId', 'requesterId', 'requesterName',
+          'acceptedTerms', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'listingId', 'listingOwnerId', 'requesterId', 'requesterName',
+          'acceptedTerms', 'note', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.listingId == listingId
+        && isValidId(data.listingId)
+        && isValidId(data.listingOwnerId)
+        && data.requesterId == requesterId
+        && isValidId(data.requesterId)
+        && data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 100
+        && data.acceptedTerms == true
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.status in ['pending', 'approved', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // 4. Admins Registry (Strict Deny Writes)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    // 5. Private User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming());
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'updatedAt']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 6. Community Posts + Subcollections (Comments & Discord-Style Reactions)
+    match /posts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if existing().title is string;
+      allow create: if isValidId(postId)
+        && isVerifiedUser()
+        && isValidPost(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(postId)
+        && isVerifiedUser()
+        && isValidPost(incoming())
+        && (isOwner(existing().authorId) || isAdmin())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'content', 'updatedAt']);
+      allow delete: if isValidId(postId) && (isOwner(existing().authorId) || isAdmin());
+
+      match /comments/{commentId} {
+        allow get: if isValidId(postId) && isValidId(commentId);
+        allow list: if existing().postId == postId;
+        allow create: if isValidId(postId) && isValidId(commentId)
+          && isVerifiedUser()
+          && isValidComment(incoming(), postId)
+          && incoming().authorId == request.auth.uid
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false;
+        allow delete: if isValidId(postId) && isValidId(commentId)
+          && (isOwner(existing().authorId) || isAdmin());
+      }
+
+      match /reactions/{reactionId} {
+        allow get: if isValidId(postId) && isValidId(reactionId);
+        allow list: if existing().postId == postId;
+        allow create: if isValidId(postId) && isValidId(reactionId)
+          && isVerifiedUser()
+          && isValidReaction(incoming(), postId, reactionId)
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false;
+        allow delete: if isValidId(postId) && isValidId(reactionId)
+          && (isOwner(existing().userId) || isAdmin());
+      }
+    }
+
+    // 7. Buy / Sell / Rent Listings + Isolated Contact PII + Access Conditions
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId);
+      allow list: if existing().status in ['available', 'reserved', 'closed'];
+      allow create: if isValidId(listingId)
+        && isVerifiedUser()
+        && isValidListing(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(listingId)
+        && isVerifiedUser()
+        && isValidListing(incoming())
+        && (isAdmin() || (isOwner(existing().ownerId) && existing().status != 'closed'))
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'listingType', 'category', 'title', 'description', 'price', 'pricePeriod',
+          'negotiable', 'condition', 'location', 'status', 'contactPolicy',
+          'contactConditions', 'imageDataUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(listingId) && (isOwner(existing().ownerId) || isAdmin());
+
+      // Isolated PII Contact Subdocument
+      match /private/contact {
+        allow get: if isValidId(listingId) && isVerifiedUser() && (
+          (resource != null && isOwner(existing().ownerId))
+          || get(/databases/$(database)/documents/listings/$(listingId)).data.ownerId == request.auth.uid
+          || isAdmin()
+          || (
+            get(/databases/$(database)/documents/listings/$(listingId)).data.status != 'closed'
+            && get(/databases/$(database)/documents/listings/$(listingId)).data.contactPolicy != 'hidden'
+            && exists(/databases/$(database)/documents/listings/$(listingId)/contactAccess/$(request.auth.uid))
+            && get(/databases/$(database)/documents/listings/$(listingId)/contactAccess/$(request.auth.uid)).data.acceptedTerms == true
+            && get(/databases/$(database)/documents/listings/$(listingId)/contactAccess/$(request.auth.uid)).data.status == 'approved'
+          )
+        );
+        allow list: if false;
+        allow create: if isValidId(listingId)
+          && isVerifiedUser()
+          && isValidPrivateContact(incoming())
+          && incoming().ownerId == request.auth.uid
+          && existsAfter(/databases/$(database)/documents/listings/$(listingId))
+          && getAfter(/databases/$(database)/documents/listings/$(listingId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(listingId)
+          && isVerifiedUser()
+          && isValidPrivateContact(incoming())
+          && (isOwner(existing().ownerId) || isAdmin())
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'phone', 'whatsapp', 'email', 'preferredTime', 'pickupNote', 'updatedAt'
+          ]);
+        allow delete: if isValidId(listingId) && (isOwner(existing().ownerId) || isAdmin());
+      }
+
+      // Condition Acceptance & Owner Approval Records
+      match /contactAccess/{requesterId} {
+        allow get: if isValidId(listingId) && isValidId(requesterId) && (
+          isOwner(requesterId)
+          || (resource != null && isOwner(existing().listingOwnerId))
+          || isAdmin()
+        );
+        allow list: if isVerifiedUser() && (
+          existing().requesterId == request.auth.uid
+          || existing().listingOwnerId == request.auth.uid
+          || isAdmin()
+        );
+        allow create: if isValidId(listingId) && isValidId(requesterId)
+          && isVerifiedUser()
+          && isOwner(requesterId)
+          && isValidContactAccess(incoming(), listingId, requesterId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/listings/$(listingId))
+          && get(/databases/$(database)/documents/listings/$(listingId)).data.ownerId == incoming().listingOwnerId
+          && get(/databases/$(database)/documents/listings/$(listingId)).data.status != 'closed'
+          && get(/databases/$(database)/documents/listings/$(listingId)).data.contactPolicy != 'hidden'
+          && (
+            (get(/databases/$(database)/documents/listings/$(listingId)).data.contactPolicy == 'signed_in_terms' && incoming().status == 'approved')
+            || (get(/databases/$(database)/documents/listings/$(listingId)).data.contactPolicy == 'owner_approval' && incoming().status == 'pending')
+          );
+        allow update: if isValidId(listingId) && isValidId(requesterId)
+          && isVerifiedUser()
+          && isValidContactAccess(incoming(), listingId, requesterId)
+          && (isOwner(existing().listingOwnerId) || isAdmin())
+          && incoming().listingId == existing().listingId
+          && incoming().listingOwnerId == existing().listingOwnerId
+          && incoming().requesterId == existing().requesterId
+          && incoming().acceptedTerms == existing().acceptedTerms
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidId(listingId) && isValidId(requesterId)
+          && (isOwner(requesterId) || isOwner(existing().listingOwnerId) || isAdmin());
+      }
+    }
+  }
+}

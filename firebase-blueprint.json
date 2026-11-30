@@ -1,0 +1,375 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile synced from Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public community discussion post with Discord-style reactions and comments.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["general", "work_tips", "housing", "food_hangout", "question", "safety"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "content": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 3000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "category", "title", "content", "createdAt", "updatedAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment under a community post.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["postId", "authorId", "authorName", "content", "createdAt"]
+    },
+    "PostReaction": {
+      "title": "PostReaction",
+      "description": "Discord-style emoji reaction toggled by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "emojiKey": {
+          "type": "string",
+          "enum": ["thumbsup", "heart", "fire", "laugh", "pray", "clap"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["postId", "userId", "userName", "emojiKey", "createdAt"]
+    },
+    "MarketListing": {
+      "title": "MarketListing",
+      "description": "Buy, Sell, or Rent listing without embedded PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "listingType": {
+          "type": "string",
+          "enum": ["sell", "buy", "rent"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "room_housing",
+            "electronics",
+            "furniture",
+            "kitchen",
+            "bicycle_mobility",
+            "clothing_ppe",
+            "daily_essentials",
+            "other"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 2500
+        },
+        "price": {
+          "type": "number"
+        },
+        "pricePeriod": {
+          "type": "string",
+          "enum": ["fixed", "per_month", "per_week", "per_day"]
+        },
+        "negotiable": {
+          "type": "boolean"
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["new", "like_new", "good", "fair", "na"]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "reserved", "closed"]
+        },
+        "contactPolicy": {
+          "type": "string",
+          "enum": ["signed_in_terms", "owner_approval", "hidden"]
+        },
+        "contactConditions": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 400
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 250000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "listingType",
+        "category",
+        "title",
+        "description",
+        "price",
+        "pricePeriod",
+        "negotiable",
+        "condition",
+        "location",
+        "status",
+        "contactPolicy",
+        "contactConditions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ListingPrivateContact": {
+      "title": "ListingPrivateContact",
+      "description": "Isolated PII contact details for a Buy/Sell/Rent listing unlocked only when seller/buyer conditions are met.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "preferredTime": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pickupNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "updatedAt"]
+    },
+    "ListingContactAccess": {
+      "title": "ListingContactAccess",
+      "description": "Viewer agreement to seller/buyer conditions and optional owner approval record.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingOwnerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "acceptedTerms": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "declined"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "listingOwnerId",
+        "requesterId",
+        "requesterName",
+        "acceptedTerms",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Community feed posts."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments under a community post."
+    },
+    "/posts/{postId}/reactions/{reactionId}": {
+      "schema": { "$ref": "#/entities/PostReaction" },
+      "description": "Discord-style per-user emoji reactions under a post."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/MarketListing" },
+      "description": "Buy, Sell, and Rent public item/housing listings without PII."
+    },
+    "/listings/{listingId}/private/contact": {
+      "schema": { "$ref": "#/entities/ListingPrivateContact" },
+      "description": "Isolated seller/buyer contact info accessible only when conditions/approvals are satisfied."
+    },
+    "/listings/{listingId}/contactAccess/{requesterId}": {
+      "schema": { "$ref": "#/entities/ListingContactAccess" },
+      "description": "Condition acceptance & approval records for unlocking contact details."
+    }
+  }
+}
